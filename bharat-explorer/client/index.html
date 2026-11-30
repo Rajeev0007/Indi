@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1230">
+  <title>Bharat Explorer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3Crect width='3' height='2' fill='%23138808'/%3E%3Crect width='3' height='1.333' fill='%23fff'/%3E%3Crect width='3' height='.667' fill='%23f93'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="game"></div>
+  <canvas id="confetti" hidden></canvas>
+
+  <div id="join-screen">
+    <div class="card">
+      <h1><span class="saffron">Bharat</span> <span class="green">Explorer</span></h1>
+      <p class="sub">Explore all 28 states and 8 union territories of India with players online right now. Take on missions, earn coins, race, meet people and collect passport stamps at famous landmarks.</p>
+      <label for="name-input">Your name</label>
+      <input id="name-input" maxlength="16" placeholder="e.g. Arjun" autocomplete="off">
+      <div class="looks">
+        <div class="looks-options">
+          <label>Outfit</label>
+          <div id="style-picker" class="picker"></div>
+          <label>Outfit colour</label>
+          <div id="color-picker" class="picker"></div>
+          <label>Skin tone</label>
+          <div id="skin-picker" class="picker"></div>
+        </div>
+        <canvas id="character-preview" aria-label="Preview of your character"></canvas>
+      </div>
+      <button id="join-btn">Start exploring</button>
+      <p id="join-status"></p>
+      <div class="help">
+        <b>Controls:</b> WASD / arrows move &middot; Shift run or boost &middot; drag mouse to look &middot; wheel zoom &middot;
+        E talk &middot; V ride auto-rickshaw &middot; R start race &middot; 1 namaste, 2 wave, 3 dance &middot; Enter chat &middot; M India map &middot; P passport &middot; B shop &middot; L races &middot; J abandon mission.
+        On phones and tablets: joystick to move, drag to look, tap buttons.
+      </div>
+    </div>
+  </div>
+
+  <div id="hud" hidden>
+    <div id="top-bar">
+      <span id="location">Delhi</span>
+      <span id="clock"></span>
+      <span id="coins" title="Your coins"><span class="coin-icon">🪙</span> ₹<span id="coins-value">0</span></span>
+      <span id="conn-status" class="ok">Online</span>
+      <button id="btn-mute" title="Sound on/off">🔊</button>
+    </div>
+
+    <div id="mission-tracker" class="box" hidden>
+      <div class="mt-head"><span id="mission-title"></span><span id="mission-timer" hidden></span></div>
+      <div id="mission-objective"></div>
+      <div class="mt-foot">
+        <span class="mt-dir"><span id="mission-arrow">▲</span> <span id="mission-distance"></span></span>
+        <span id="mission-steps" class="muted"></span>
+        <button id="mission-abandon" title="J">Abandon</button>
+      </div>
+    </div>
+
+    <div id="dialog" class="box" hidden>
+      <button id="dialog-close" title="Close (Esc)" aria-label="Close">&times;</button>
+      <div id="dialog-name"></div>
+      <div id="dialog-text"></div>
+      <div class="dialog-buttons">
+        <button id="dialog-secondary">Maybe later</button>
+        <button id="dialog-primary">Next ▸</button>
+      </div>
+    </div>
+
+    <canvas id="minimap" width="200" height="200"></canvas>
+
+    <div id="players-panel" class="box">
+      <h3>Online now (<span id="online-count">1</span>)</h3>
+      <ul id="players-list"></ul>
+    </div>
+
+    <div id="chat" class="box">
+      <div id="chat-log"></div>
+      <input id="chat-input" maxlength="200" placeholder="Press Enter to chat" autocomplete="off">
+    </div>
+
+    <div id="action-bar">
+      <button data-emote="namaste" title="1">🙏 Namaste</button>
+      <button data-emote="wave" title="2">👋 Wave</button>
+      <button data-emote="dance" title="3">💃 Dance</button>
+      <button id="btn-ride" title="V">🛺 Ride</button>
+      <button id="btn-map" title="M">🗺️ India map</button>
+      <button id="btn-passport" title="P">📘 Passport</button>
+      <button id="btn-races" title="L">🏁 Races</button>
+      <button id="btn-shop" title="B">🛍️ Shop</button>
+    </div>
+
+    <div id="prompt" hidden></div>
+
+    <div id="race-hud" hidden>
+      <div id="race-name"></div>
+      <div id="race-timer">0:00.0</div>
+      <div id="race-cp"></div>
+      <div class="hint">Press R to quit the race</div>
+    </div>
+
+    <div id="landmark-card" class="box" hidden></div>
+    <div id="toasts"></div>
+
+    <div id="passport-panel" class="panel box" hidden>
+      <h2>📘 Travel passport</h2>
+      <p class="muted">Visit every state, union territory and Delhi landmark to collect its stamp. Click "Travel" to go there.</p>
+      <ul id="passport-list"></ul>
+      <button class="close">Close</button>
+    </div>
+
+    <div id="map-panel" class="panel box wide" hidden>
+      <h2>🗺️ India: 28 states and 8 union territories</h2>
+      <canvas id="india-map" width="520" height="560"></canvas>
+      <p id="map-caption" class="muted"></p>
+      <button class="close">Close</button>
+    </div>
+
+    <div id="shop-panel" class="panel box" hidden>
+      <h2>🛍️ Bazaar <span id="shop-coins" class="shop-coins"></span></h2>
+      <p class="muted">Earn coins from missions (talk to people with a <b>!</b> above their head), first visits to each state, and races.</p>
+      <div id="shop-list"></div>
+      <button class="close">Close</button>
+    </div>
+
+    <div id="touch-controls" hidden>
+      <div id="joystick"><div id="joystick-knob"></div></div>
+      <button id="touch-action" hidden>💬 Talk</button>
+    </div>
+
+    <div id="races-panel" class="panel box" hidden>
+      <h2>🏁 Races &amp; leaderboards</h2>
+      <div id="races-list"></div>
+      <button class="close">Close</button>
+    </div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
