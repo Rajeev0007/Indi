@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Bharat Explorer setup</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 18px;
+      font-family: system-ui, Roboto, sans-serif; color: #fff;
+      background: linear-gradient(180deg, #ff9933 0%, #fff7ea 50%, #138808 100%); }
+    .card { width: 100%; max-width: 440px; background: rgba(10,18,48,.94); border-radius: 16px; padding: 22px; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    .saffron { color: #ff9933; } .green { color: #3ccf4e; }
+    p { color: #d6dcef; line-height: 1.45; font-size: 15px; }
+    label { display: block; margin: 14px 0 6px; font-size: 14px; color: #c9d1e0; }
+    input { width: 100%; padding: 12px; font-size: 16px; border-radius: 8px; border: 1px solid #3a4670; background: #101a3e; color: #fff; }
+    button { width: 100%; margin-top: 14px; padding: 13px; font-size: 17px; font-weight: 700; border: 0; border-radius: 10px; background: #ff9933; color: #1a1a1a; }
+    .error { background: rgba(255,90,70,.15); border: 1px solid rgba(255,120,100,.5); color: #ffc4b8; padding: 10px; border-radius: 8px; font-size: 14px; }
+    details { margin-top: 14px; color: #c9d1e0; font-size: 14px; }
+    summary { cursor: pointer; color: #9fd3ff; }
+    li { margin: 4px 0; }
+    code { color: #ffd27a; }
+    .ver { text-align: center; font-size: 12px; color: #8a93ad; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1><span class="saffron">Bharat</span> <span class="green">Explorer</span></h1>
+    <p>Enter the address of your game server. You only need to do this once.</p>
+    <div id="error" class="error" hidden></div>
+    <label for="server">Server address</label>
+    <input id="server" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="mygame.up.railway.app or 192.168.1.5:3000">
+    <button id="go">Connect and play</button>
+    <details>
+      <summary>Where do I find the address?</summary>
+      <ul>
+        <li><b>Game online</b> (Railway, Render, Fly.io): the link your host gave you, for example <code>bharat-explorer.up.railway.app</code>.</li>
+        <li><b>Game on your computer</b>: start it with <code>npm start</code>, find the computer's IP address (Windows: <code>ipconfig</code>, "IPv4 Address"), and enter <code>THAT-IP:3000</code>, for example <code>192.168.1.5:3000</code>. The phone and computer must be on the same Wi-Fi, and Windows may ask you to allow Node.js through the firewall.</li>
+      </ul>
+      <p>Later, press the phone's <b>Back</b> button in the game and choose <b>Change server</b> to switch.</p>
+    </details>
+    <div class="ver" id="ver"></div>
+  </div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const input = document.getElementById('server');
+    input.value = (q.get('server') || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+    if (q.get('error')) {
+      const e = document.getElementById('error');
+      e.textContent = q.get('error') + '. Check the address, your internet or Wi-Fi, and that the game server is running.';
+      e.hidden = false;
+    }
+    document.getElementById('ver').textContent = 'App version ' + (q.get('version') || '');
+    function go() {
+      const url = window.BharatApp ? window.BharatApp.connect(input.value) : '';
+      if (!url) {
+        const e = document.getElementById('error');
+        e.textContent = 'That address does not look right. Example: mygame.up.railway.app or 192.168.1.5:3000';
+        e.hidden = false;
+      } else {
+        document.getElementById('go').textContent = 'Connecting…';
+      }
+    }
+    document.getElementById('go').addEventListener('click', go);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  </script>
+</body>
+</html>

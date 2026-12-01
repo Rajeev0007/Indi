@@ -20,12 +20,14 @@ npm start         # open http://localhost:3000
 ## Documentation
 
 - **[DEPLOY.md](DEPLOY.md)**: how to put the game online, step by step (what you need, Railway, Render, Fly.io, your own server, domains, desktop app, updates, backups, troubleshooting).
+- **[android/README.md](android/README.md)**: install and test the Android app (APK). Download: [android-latest release](https://github.com/Rajeev0007/Indi/releases/tag/android-latest).
 - **[bharat-explorer/README.md](bharat-explorer/README.md)**: what's in the game, controls, and how the code is organised.
 
 ## Repository layout
 
 ```
 bharat-explorer/   The game: browser client, Node.js multiplayer server, desktop app, Dockerfile
+android/           Android app (APK) that opens the game from your server
 docs/mockups/      Concept images
 .github/workflows/ Automatic checks on every pull request
 DEPLOY.md          Deployment guide
