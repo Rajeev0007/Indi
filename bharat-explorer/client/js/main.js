@@ -24,7 +24,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: !LOW });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW ? 1 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = !LOW;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // soft shadows (PCFSoftShadowMap is deprecated)
 document.getElementById('game').append(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -133,7 +133,7 @@ function handleMessage(msg) {
       endRace();
       document.getElementById('join-screen').hidden = true;
       document.getElementById('hud').hidden = false;
-      ui.addSystem(`Welcome to Delhi, ${me.name}! ${msg.players.length} other player(s) online.`);
+      ui.addSystem(`Welcome, ${me.name}! ${msg.players.length} other player(s) online. Talk to people with a ! above their head for missions.`);
       refreshPlayers();
       break;
     }

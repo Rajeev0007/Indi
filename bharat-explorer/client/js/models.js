@@ -85,7 +85,8 @@ export function makeTextSprite(text, { bg = 'rgba(10,18,48,0.65)', color = '#fff
   ctx.font = font;
   ctx.fillStyle = bg;
   ctx.beginPath();
-  ctx.roundRect(0, 0, width, height, 12);
+  if (ctx.roundRect) ctx.roundRect(0, 0, width, height, 12);
+  else ctx.rect(0, 0, width, height); // older browsers
   ctx.fill();
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
