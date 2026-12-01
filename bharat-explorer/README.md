@@ -11,7 +11,13 @@ The same game runs in the browser and as a downloadable desktop app. Both connec
   - *The Lost Royal Jewel* (Rajasthan): find 3 royal scrolls and the hidden ruby in 5 minutes. ₹150.
   - *Backwater Spice Run* (Kerala): collect 4 spice sacks and reach the houseboat jetty in 4 minutes. ₹150.
   - *Seva at the Langar* (Punjab): bring 5 wheat bundles to the Golden Temple langar. ₹150.
+  Plus **one mission in every other state and union territory** (36 in total), each with a local character and story: a tea garden worker in Assam, a Mumbai dabbawala, a monk in Tawang, a jasmine seller in Madurai, a coral guard in the Andamans, and more. Some are timed.
   Finished missions can be replayed for half the reward. The server checks every step, so coins can't be faked.
+- **Main story, "Bharat ka Naksha" (K)**: a map of India was torn into 36 pieces. Every mission gives that state's piece. Story chapters unlock as you collect them, and completing the map gives ₹1,000 and the Golden explorer safa, which can't be bought.
+- **Safe chat**: swear words (English and Hindi) and links are filtered, rude names are replaced, and every player can 🔇 mute or ⚑ report others. Moderators use `/admin.html` to read reports, kick, ban and send announcements.
+- **Save code**: continue on another phone or computer with the save code from the Story panel.
+- **Installable app**: add it to your phone's home screen like a normal app.
+- **Loads fast**: only the states near you are built, so it starts quickly and runs on cheaper phones.
 - **Coins and the bazaar (B)**: earn coins from missions, your first visit to each state (₹25) and races (₹30, plus ₹50 for a record). Buy a Gandhi topi, jasmine gajra, Rajasthani or blue pagdi, sunglasses, a marigold garland, or a new paint job for your auto-rickshaw. Other players see what you wear.
 - **Your progress is saved** on the server (coins, items, finished missions) and comes back when you return on the same browser.
 - **Feel**: characters turn to face you, wave and bow; typing dialog text; sparkles when you pick things up; confetti and a fanfare when you finish; animated coin counter; sound effects (🔊 button to mute).
@@ -59,6 +65,7 @@ URL options:
 | E | Talk to people, continue dialogs |
 | J | Abandon the current mission |
 | B | Bazaar (shop) |
+| K | Story: the Map of India and your save code |
 
 On phones and tablets: joystick bottom-left, action button bottom-right, drag to look, pinch to zoom.
 
@@ -101,6 +108,11 @@ client/                 Browser game (three.js, no build step)
   js/effects.js         Sound effects, sparkles, confetti
   js/touch.js           Joystick and touch buttons
   js/shared/missions-data.js  Missions, mission-givers, rewards and shop items (used by client AND server)
+  js/shared/state-missions.js The mission and character for every state, and the main story text
+  js/shared/mission-spots.js  Where characters and items are placed (generated, see below)
+  admin.html            Moderator page (needs ADMIN_TOKEN)
+  privacy.html, terms.html   Privacy policy and community rules
+  manifest.webmanifest, sw.js, icons/   Installable app
   js/sky.js             IST day/night cycle
   js/ambient.js         Traffic and cows (computed from the clock, same for every player)
   js/network.js         WebSocket connection with auto-reconnect
@@ -111,8 +123,10 @@ server/
   ws.js                 Small built-in WebSocket implementation (no npm dependency)
   game.js               Players, chat, teleports, races, missions, coins, shop
 scripts/check.mjs       Pre-deploy checks (npm run check)
+scripts/gen-mission-spots.mjs  Picks safe, reachable spots for mission characters and items
 Dockerfile, docker-entrypoint.sh  Container image for hosting
   profiles.js           Saves each player's coins, items and missions (DATA_DIR/profiles.json)
+  moderation.js         Chat filter, reports and bans
 desktop/                Electron app for the downloadable version
 ```
 
@@ -121,7 +135,6 @@ The server is authoritative for the things that matter for fairness. It rejects 
 ## Ideas for next steps
 
 - More landmarks and cities inside each state (for example Varanasi ghats in Uttar Pradesh).
-- More missions in every state, and a main story that links them.
 - Festival events on real dates (Holi, Diwali, Makar Sankranti kites).
 - Accounts and a database (for example PostgreSQL) for passports, friends and race history.
 - Private group trips and friend invites.

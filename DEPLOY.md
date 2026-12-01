@@ -12,6 +12,8 @@ This guide takes you from nothing to a live game link that anyone can open, plus
    - [Option C: Fly.io (cheapest always-on)](#option-c-flyio-cheapest-always-on)
    - [Option D: your own server (VPS)](#option-d-your-own-server-vps)
 4. [Use your own domain name](#4-use-your-own-domain-name)
+   - [Moderation, privacy policy and the admin page](#moderation-privacy-policy-and-the-admin-page)
+   - [Install it like a phone app](#install-it-like-a-phone-app)
 5. [Build the downloadable desktop app](#5-build-the-downloadable-desktop-app)
 6. [Updating the game later](#6-updating-the-game-later)
 7. [Backups](#7-backups)
@@ -224,6 +226,35 @@ HTTPS certificates are created automatically on all four. DNS changes can take f
 
 After this, set the variable `ALLOWED_ORIGINS` to `https://play.yourdomain.com` (comma-separate several addresses) so other websites can't embed or connect to your server.
 
+### Moderation, privacy policy and the admin page
+
+Do these before you share the game publicly, especially if children will play.
+
+1. **Set your contact details** for the privacy policy and terms (required under India's DPDP Act). Add these variables on your host:
+   - `CONTACT_NAME` = your name or your team's name
+   - `CONTACT_EMAIL` = an email address you check
+
+   They appear automatically on `/privacy.html` and `/terms.html`. Read both pages once, and have them checked by a lawyer if the game becomes a business.
+2. **Turn on the moderator page:** add the variable `ADMIN_TOKEN` with a long secret password (at least 16 characters; a password manager can generate one). Redeploy.
+3. Open `https://YOUR-GAME-ADDRESS/admin.html` and sign in with that password. There you can:
+   - see who is online, **kick** or **ban** them, or give coins
+   - read **reports** from players, including the reported player's last messages, and ban from there
+   - send an **announcement** to everyone (for example "Server restart in 5 minutes")
+   - see and remove **bans**
+
+   After 5 wrong passwords, the page locks that internet address out for 10 minutes. Never share the password or put it in the code.
+4. **What players have:** a chat filter for English and Hindi swear words and links, a 🔇 **Mute** button and a ⚑ **Report** button next to each name in "Online now", and rude names are replaced automatically. To block more words, set `BLOCKED_WORDS` to a comma-separated list, for example `word1,word2`.
+
+### Install it like a phone app
+
+The game is an installable web app (PWA). Once it's online with HTTPS:
+
+- **Android (Chrome):** open the game, then tap the **⋮ menu → Install app** (or "Add to Home screen").
+- **iPhone/iPad (Safari):** tap **Share → Add to Home Screen**.
+- **Windows/Mac (Chrome or Edge):** click the install icon at the right of the address bar.
+
+It then opens full-screen with its own icon, like a normal app. Updates arrive automatically. To publish on the Google Play Store later, you can wrap the same web app with Google's free **Bubblewrap** tool (a "Trusted Web Activity"), which needs a Google Play developer account (one-time $25).
+
 ---
 
 ## 5. Build the downloadable desktop app
@@ -265,11 +296,13 @@ Player progress is kept during updates as long as you set up the volume/disk. Th
 
 GitHub runs the checks in `.github/workflows/check.yml` on every pull request, including building the Docker image. Merge only when they are green.
 
+If you change the map (landmarks, trees, houses) or add a state mission in `client/js/shared/state-missions.js`, run `node scripts/gen-mission-spots.mjs` in `bharat-explorer` before committing. It picks new safe spots for the mission characters and items. The GitHub check fails if you forget.
+
 ---
 
 ## 7. Backups
 
-All player progress is in two small files in the data folder: `profiles.json` (coins, items, missions) and `leaderboard.json` (race records).
+All player progress is in small files in the data folder: `profiles.json` (coins, items, missions, story), `leaderboard.json` (race records), `bans.json` (banned players) and `reports.jsonl` (player reports, kept 90 days).
 
 - **Railway:** open the volume and use **Backups** to schedule them.
 - **Fly.io:** `fly volumes snapshots list` (snapshots are taken daily automatically).
@@ -295,6 +328,10 @@ Set these as environment variables (on Railway/Render: **Variables / Environment
 | `MAX_PLAYERS` | `100` | Maximum players online at once. |
 | `MAX_CONNECTIONS_PER_IP` | `8` | Maximum open game connections from one address (stops one person flooding the server). Raise it for schools or offices where many players share one internet connection. |
 | `ALLOWED_ORIGINS` | (any) | Comma-separated website addresses allowed to connect, e.g. `https://play.yourdomain.com`. The desktop app uses the same address as the website, so it keeps working. |
+| `ADMIN_TOKEN` | (off) | Password for the moderator page `/admin.html`. At least 16 characters. The page is disabled if this is not set. |
+| `CONTACT_NAME` | (blank) | Your name, shown on the privacy policy and terms pages. |
+| `CONTACT_EMAIL` | (blank) | Your contact email, shown on the privacy policy and terms pages. |
+| `BLOCKED_WORDS` | (none) | Extra words for the chat filter, comma-separated. |
 
 Useful addresses on your server:
 - `/` the game
@@ -316,6 +353,10 @@ Useful addresses on your server:
 | Friends in the same school/office can't all join | Raise `MAX_CONNECTIONS_PER_IP`. |
 | It's slow on old phones | Open the game with `?low` at the end of the address, for example `https://play.yourdomain.com/?low`. |
 | Desktop app shows "Cannot reach the game server" | Check the address in `desktop/config.json` opens in a browser, then rebuild the app. |
+| `/admin.html` says "Admin is disabled" | Set `ADMIN_TOKEN` (16+ characters) and redeploy. |
+| `/admin.html` says "Wrong admin password" even with the right one | After 5 wrong tries the page locks for 10 minutes. Wait, then try again. |
+| A player lost their progress on a new phone | In the game, open **📜 Story** on the old device, copy the **save code**, then on the new device tap **"Have a save code?"** on the start screen. |
+| The installed app shows an old version | Close and reopen it; updates load on the next start. |
 
 To see what the server is doing: Railway → **Deployments → View logs**; Render → **Logs**; Fly → `fly logs`; VPS → `journalctl -u bharat -f`.
 
@@ -335,3 +376,6 @@ Before sharing the link widely:
 - [ ] An uptime monitor watches `/health`.
 - [ ] Backups are on (part 7).
 - [ ] `desktop/config.json` points at the live address before you build the desktop app.
+- [ ] `CONTACT_NAME` and `CONTACT_EMAIL` are set, and you've read `/privacy.html` and `/terms.html`.
+- [ ] `ADMIN_TOKEN` is set and you can sign in to `/admin.html`.
+- [ ] You tried installing the game as an app on a phone.

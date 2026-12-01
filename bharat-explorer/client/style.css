@@ -209,3 +209,17 @@ body.touch #action-bar button { padding: 9px 11px; }
 }
 
 #dialog-close { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; }
+
+/* ---------- Story, safety, links ---------- */
+.join-links { font-size: 13px; text-align: center; margin: 4px 0; }
+.join-links a { color: #9fd3ff; }
+.small { font-size: 12px; text-align: center; margin: 2px 0 10px; }
+#players-list button.icon { padding: 2px 6px; background: transparent; }
+#players-list button.icon:hover { background: rgba(255,255,255,.15); }
+#story-intro p { margin: 6px 0; line-height: 1.5; }
+.story-progress { height: 12px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 12px; }
+#story-bar { height: 100%; width: 0; background: linear-gradient(90deg, #ff9933, #ffd54a, #3ccf4e); transition: width .6s ease; }
+#story-count { font-weight: 700; color: #ffd54a; }
+.save-code { margin-top: 14px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.save-code p { margin: 4px 0 8px; }
+#save-code { display: inline-block; padding: 4px 8px; border-radius: 6px; background: #101a3e; word-break: break-all; font-size: 13px; }

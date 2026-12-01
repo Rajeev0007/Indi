@@ -12,6 +12,7 @@ import { MissionClient } from './missions.js';
 import { Sound, Sparkles, Confetti } from './effects.js';
 import { Shop } from './shop.js';
 import { TouchControls } from './touch.js';
+import { MISSION_STATE, STORY } from './shared/missions-data.js';
 
 // URL options: ?low (no shadows, for slow PCs/phones), ?hour=20 (fixed time of day for testing).
 const params = new URLSearchParams(location.search);
@@ -57,6 +58,12 @@ let currentLandmark = null;
 let currentState = null;
 const passport = new Set(JSON.parse(localStorage.getItem('bharat.passport') || '[]'));
 const keys = new Set();
+const muted = new Set(JSON.parse(localStorage.getItem('bharat.muted-players') || '[]'));
+// States whose map piece you have (main story).
+let storyPieces = new Set();
+function setPiecesFrom(done) {
+  storyPieces = new Set(done.map((id) => MISSION_STATE[id]).filter(Boolean));
+}
 
 const ui = new UI({
   onChat: (text) => net.send({ t: 'chat', text }),
@@ -67,6 +74,20 @@ const ui = new UI({
   onTravelState: (id) => net.send({ t: 'teleport', state: id }),
   onGoToRace: (id) => net.send({ t: 'teleport', race: id }),
   getPassport: () => passport,
+  getPieces: () => storyPieces,
+  getToken: () => localStorage.getItem('bharat.token'),
+  isMuted: (name) => muted.has(name),
+  onMute: (name) => {
+    if (muted.has(name)) muted.delete(name); else muted.add(name);
+    localStorage.setItem('bharat.muted-players', JSON.stringify([...muted]));
+    ui.toast(muted.has(name) ? `🔇 ${name} is muted. You won't see their messages.` : `🔈 ${name} is unmuted.`);
+    refreshPlayers();
+  },
+  onReport: (id, name) => {
+    const reason = window.prompt(`Report ${name} to the moderators. What happened? (bad language, bullying, cheating, ...)`);
+    if (reason === null) return;
+    net.send({ t: 'report', player: id, reason });
+  },
   getLeaderboards: () => leaderboards,
   onShopOpen: () => shop.render(),
 });
@@ -119,6 +140,12 @@ function handleMessage(msg) {
       // A reconnect starts a fresh server session, so any mission in progress is reset.
       if (missions.isActive()) missions.handle({ t: 'mission_ended', reason: 'Reconnected: your mission was reset.' }, performance.now());
       missions.setDone(msg.profile.done);
+      setPiecesFrom(msg.profile.done);
+      // First time playing: tell the story.
+      if (!localStorage.getItem('bharat.story-seen')) {
+        localStorage.setItem('bharat.story-seen', '1');
+        setTimeout(() => ui.togglePanel('story-panel'), 600);
+      }
       me.pos.set(msg.self.x, 0, msg.self.z);
       for (const id of [...remotes.keys()]) removeRemote(id);
       for (const p of msg.players) addRemote(p);
@@ -150,6 +177,7 @@ function handleMessage(msg) {
       }
       break;
     case 'chat': {
+      if (muted.has(msg.name) && msg.id !== me.id) break;
       ui.addChat(msg.name, msg.color, msg.text);
       const avatar = msg.id === me.id ? me.avatar : remotes.get(msg.id)?.avatar;
       avatar?.showBubble(msg.text, performance.now());
@@ -207,6 +235,24 @@ function handleMessage(msg) {
       else remotes.get(msg.id)?.avatar.setEquipped(msg.equipped);
       break;
     case 'shop_error': sound.play('error'); ui.toast(msg.msg); break;
+    case 'story':
+      storyPieces.add(msg.state);
+      setTimeout(() => {
+        ui.toast(`🧩 Map piece ${msg.pieces} / ${msg.total}: ${STATES.find((st) => st.id === msg.state)?.name ?? ''}`, true);
+        if (msg.chapter) ui.addSystem(`📜 ${msg.chapter}`);
+      }, 1500);
+      break;
+    case 'story_complete':
+      shop.setProfile(msg.profile);
+      shop.addCoins(msg.profile.coins, msg.reward, 'Map of India complete!');
+      me.avatar?.setEquipped(msg.profile.equipped);
+      setTimeout(() => {
+        confetti.fire(320);
+        sound.play('complete');
+        ui.toast(STORY.finale, true);
+        ui.addSystem(`📜 ${STORY.finale} You earned ₹${msg.reward} and the Golden explorer safa!`);
+      }, 3000);
+      break;
     case 'error':
       document.getElementById('join-status').textContent = msg.msg;
       document.getElementById('join-btn').disabled = false;
@@ -312,6 +358,18 @@ function join() {
   }));
 }
 document.getElementById('join-btn').addEventListener('click', join);
+// Continue on a new device with the save code from the Story panel.
+document.getElementById('restore-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  const code = (window.prompt('Paste your save code (from 📜 Story on your other device):') || '').trim();
+  if (!code) return;
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(code)) {
+    document.getElementById('join-status').textContent = 'That save code does not look right. Check it and try again.';
+    return;
+  }
+  localStorage.setItem('bharat.token', code);
+  document.getElementById('join-status').textContent = '✅ Save code added. Press "Start exploring" to continue your game.';
+});
 nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
 
 // ---------- Input ----------
@@ -332,6 +390,7 @@ window.addEventListener('keydown', (e) => {
     case 'KeyL': ui.togglePanel('races-panel'); break;
     case 'KeyM': ui.togglePanel('map-panel'); break;
     case 'KeyB': ui.togglePanel('shop-panel'); break;
+    case 'KeyK': ui.togglePanel('story-panel'); break;
     case 'KeyE': interact(); break;
     case 'KeyJ': missions.abandon(); break;
     case 'Escape': for (const p of document.querySelectorAll('.panel')) p.hidden = true; break;
@@ -576,6 +635,8 @@ function frame() {
   const dt = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
 
+  // Build nearby states before moving, so a fresh state's walls and trees already collide.
+  world.updateStreaming(me.id ? me.pos : SPAWN);
   if (me.id && me.avatar) {
     updateLocal(dt, now);
     updateRemotes(dt, now);
@@ -624,3 +685,8 @@ function frame() {
   renderer.render(scene, camera);
 }
 frame();
+
+// Installable app: register the service worker (works on HTTPS and on localhost).
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

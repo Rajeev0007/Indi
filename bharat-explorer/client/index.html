@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#0a1230">
   <title>Bharat Explorer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3Crect width='3' height='2' fill='%23138808'/%3E%3Crect width='3' height='1.333' fill='%23fff'/%3E%3Crect width='3' height='.667' fill='%23f93'/%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Explore all 28 states and 8 union territories of India with players online. Missions, races, coins and the Map of India story.">
   <link rel="stylesheet" href="/style.css">
   <script type="importmap">
     { "imports": { "three": "/vendor/three/three.module.js" } }
@@ -34,9 +39,15 @@
       </div>
       <button id="join-btn">Start exploring</button>
       <p id="join-status"></p>
+      <p class="join-links">
+        <a href="#" id="restore-link">Have a save code from another device?</a> ·
+        <a href="/terms.html" target="_blank" rel="noopener">Rules</a> ·
+        <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
+      </p>
+      <p class="muted small">By playing you agree to the community rules. Under 18? Play with a parent's permission.</p>
       <div class="help">
         <b>Controls:</b> WASD / arrows move &middot; Shift run or boost &middot; drag mouse to look &middot; wheel zoom &middot;
-        E talk &middot; V ride auto-rickshaw &middot; R start race &middot; 1 namaste, 2 wave, 3 dance &middot; Enter chat &middot; M India map &middot; P passport &middot; B shop &middot; L races &middot; J abandon mission.
+        E talk &middot; V ride auto-rickshaw &middot; R start race &middot; 1 namaste, 2 wave, 3 dance &middot; Enter chat &middot; M India map &middot; K story &middot; P passport &middot; B shop &middot; L races &middot; J abandon mission.
         On phones and tablets: joystick to move, drag to look, tap buttons.
       </div>
     </div>
@@ -92,6 +103,7 @@
       <button id="btn-passport" title="P">📘 Passport</button>
       <button id="btn-races" title="L">🏁 Races</button>
       <button id="btn-shop" title="B">🛍️ Shop</button>
+      <button id="btn-story" title="K">📜 Story</button>
     </div>
 
     <div id="prompt" hidden></div>
@@ -117,6 +129,22 @@
       <h2>🗺️ India: 28 states and 8 union territories</h2>
       <canvas id="india-map" width="520" height="560"></canvas>
       <p id="map-caption" class="muted"></p>
+      <button class="close">Close</button>
+    </div>
+
+    <div id="story-panel" class="panel box" hidden>
+      <h2>📜 <span id="story-title"></span></h2>
+      <div id="story-intro"></div>
+      <div class="story-progress"><div id="story-bar"></div></div>
+      <p id="story-count"></p>
+      <ul id="story-list"></ul>
+      <div class="save-code">
+        <b>💾 Your save code</b>
+        <p class="muted">Use it to continue on another phone or computer ("Have a save code?" on the start screen). Keep it secret: anyone with this code can use your coins.</p>
+        <code id="save-code">••••••••</code>
+        <button id="save-code-show">Show</button>
+        <button id="save-code-copy">Copy</button>
+      </div>
       <button class="close">Close</button>
     </div>
 
