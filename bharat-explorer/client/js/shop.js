@@ -57,6 +57,7 @@ export class Shop {
       grid.className = 'shop-grid';
       for (const item of SHOP.filter((i) => i.slot === slot)) {
         const owned = this.profile.owned.includes(item.id);
+        if (item.reward && !owned) continue; // story rewards appear only once earned
         const equipped = this.profile.equipped[slot] === item.id;
         const card = document.createElement('div');
         card.className = 'shop-item' + (equipped ? ' equipped' : '');

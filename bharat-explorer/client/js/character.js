@@ -260,9 +260,9 @@ export function applyAccessories(root, equipped = {}) {
     ridge.rotation.x = -0.12;
     g.add(ridge);
     onHead(g);
-  } else if (head === 'pagdi' || head === 'pagdi-blue') {
-    const color = head === 'pagdi' ? '#e8590c' : '#1e5fa8';
-    const stripe = head === 'pagdi' ? '#f6c90e' : '#f5f5f5';
+  } else if (head === 'pagdi' || head === 'pagdi-blue' || head === 'safa-gold') {
+    const color = { pagdi: '#e8590c', 'pagdi-blue': '#1e5fa8', 'safa-gold': '#d4af37' }[head];
+    const stripe = { pagdi: '#f6c90e', 'pagdi-blue': '#f5f5f5', 'safa-gold': '#c0392b' }[head];
     const g = new THREE.Group();
     [[0.055, 0.112, color], [0.085, 0.11, stripe], [0.112, 0.102, color], [0.137, 0.088, color]].forEach(([y, r, c]) => {
       const t = mesh(new THREE.TorusGeometry(r, 0.03, 8, 24), mat(c, 0.75), 0, y, -0.006);

@@ -30,7 +30,24 @@ function itemModel(kind) {
     add(new THREE.BoxGeometry(0.9, 0.5, 0.6), lam('#7a4a22'));
     add(new THREE.BoxGeometry(0.92, 0.2, 0.62), lam('#d4af37'), 0, 0.3, 0);
     add(new THREE.OctahedronGeometry(0.22, 0), lam('#e0115f', { emissive: '#900030', emissiveIntensity: 0.6 }), 0, 0.75, 0);
+  } else if (kind === 'diya') {
+    add(new THREE.CylinderGeometry(0.32, 0.18, 0.18, 14), lam('#b5523a'));
+    const flame = add(new THREE.ConeGeometry(0.08, 0.28, 8), lam('#ffd54a', { emissive: '#ff9900', emissiveIntensity: 1 }), 0, 0.22, 0);
+    flame.scale.x = 0.8;
+  } else if (kind === 'basket') {
+    add(new THREE.CylinderGeometry(0.42, 0.32, 0.45, 12), lam('#b08350'));
+    add(new THREE.TorusGeometry(0.42, 0.04, 6, 16), lam('#8a5a2c'), 0, 0.22, 0).rotation.x = Math.PI / 2;
+    add(new THREE.SphereGeometry(0.34, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lam('#6ab04c'), 0, 0.2, 0);
+    add(new THREE.TorusGeometry(0.36, 0.035, 6, 16, Math.PI), lam('#8a5a2c'), 0, 0.25, 0);
+  } else if (kind === 'flower') {
+    add(new THREE.SphereGeometry(0.14, 8, 6), lam('#f6d743'));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      add(new THREE.SphereGeometry(0.16, 8, 6), lam('#ff6fa8'), Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24).scale.y = 0.45;
+    }
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 5), lam('#2e7d32'), 0, -0.32, 0);
   } else {
+    // 'gem' and anything else: a glowing gem.
     add(new THREE.OctahedronGeometry(0.4, 0), lam('#ffd000', { emissive: '#ff9900', emissiveIntensity: 0.6 }));
   }
   return g;
