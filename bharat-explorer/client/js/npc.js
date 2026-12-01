@@ -72,11 +72,13 @@ export class Npcs {
           n.marker.material.dispose();
         }
         const m = MARKERS[state];
-        n.marker = makeTextSprite(m.text, { bg: m.bg, color: m.color, size: 56, scale: 0.012 });
+        n.marker = makeTextSprite(m.text, { bg: m.bg, color: m.color, size: 56, screen: 0.05 });
         g.add(n.marker);
         n.markerState = state;
       }
-      n.marker.position.y = 2.85 + Math.sin(this.time * 3 + n.def.x) * 0.12;
+      n.marker.position.y = 2.75 + Math.sin(this.time * 3 + n.def.x) * 0.12;
+      // Name tags only for people close by, to keep the screen tidy.
+      n.avatar.label.visible = d < 40;
     }
   }
 }

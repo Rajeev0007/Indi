@@ -1,6 +1,4 @@
 // Chat safety: a word filter (English and romanised Hindi), link blocking, reports and bans.
-import fs from 'node:fs';
-import path from 'node:path';
 
 // Kept short and to the point. Extend it with BLOCKED_WORDS=word1,word2 in the environment.
 // Words are matched as whole words after removing repeated letters and common look-alike symbols,
@@ -23,14 +21,13 @@ function normalise(word) {
 }
 
 export class Moderation {
-  constructor(dataDir) {
-    const extra = (process.env.BLOCKED_WORDS || '').split(',').map((w) => w.trim()).filter(Boolean);
+  constructor(storage) {
+    this.storage = storage;
+    const extra = (((globalThis.process && globalThis.process.env) || {}).BLOCKED_WORDS || '').split(',').map((w) => w.trim()).filter(Boolean);
     this.words = new Set([...BASE_WORDS, ...extra].map(normalise));
-    this.bansFile = path.join(dataDir, 'bans.json');
-    this.reportsFile = path.join(dataDir, 'reports.jsonl');
     this.bans = { tokens: [], ips: [] };
     try {
-      const b = JSON.parse(fs.readFileSync(this.bansFile, 'utf8'));
+      const b = JSON.parse(this.storage.read('bans.json'));
       this.bans = { tokens: b.tokens || [], ips: b.ips || [] };
     } catch { /* none yet */ }
     this._pruneReports();
@@ -40,9 +37,9 @@ export class Moderation {
   _pruneReports() {
     const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
     try {
-      const lines = fs.readFileSync(this.reportsFile, 'utf8').split('\n').filter(Boolean);
+      const lines = (this.storage.read('reports.jsonl') || '').split('\n').filter(Boolean);
       const keep = lines.filter((l) => { try { return Date.parse(JSON.parse(l).at) >= cutoff; } catch { return false; } });
-      if (keep.length !== lines.length) fs.writeFileSync(this.reportsFile, keep.map((l) => l + '\n').join(''));
+      if (keep.length !== lines.length) this.storage.write('reports.jsonl', keep.map((l) => l + '\n').join(''));
     } catch { /* no reports yet */ }
   }
 
@@ -86,9 +83,7 @@ export class Moderation {
 
   _saveBans() {
     try {
-      fs.mkdirSync(path.dirname(this.bansFile), { recursive: true });
-      fs.writeFileSync(this.bansFile + '.tmp', JSON.stringify(this.bans, null, 2));
-      fs.renameSync(this.bansFile + '.tmp', this.bansFile);
+      this.storage.write('bans.json', JSON.stringify(this.bans, null, 2));
     } catch (err) {
       console.error('Could not save bans:', err.message);
     }
@@ -96,8 +91,8 @@ export class Moderation {
 
   addReport(report) {
     try {
-      fs.mkdirSync(path.dirname(this.reportsFile), { recursive: true });
-      fs.appendFileSync(this.reportsFile, JSON.stringify({ ...report, at: new Date().toISOString() }) + '\n');
+      const line = JSON.stringify({ ...report, at: new Date().toISOString() }) + '\n';
+      this.storage.write('reports.jsonl', (this.storage.read('reports.jsonl') || '') + line);
     } catch (err) {
       console.error('Could not save report:', err.message);
     }
@@ -105,7 +100,7 @@ export class Moderation {
 
   recentReports(limit = 200) {
     try {
-      const lines = fs.readFileSync(this.reportsFile, 'utf8').trim().split('\n').filter(Boolean);
+      const lines = (this.storage.read('reports.jsonl') || '').trim().split('\n').filter(Boolean);
       return lines.slice(-limit).map((l) => JSON.parse(l)).reverse();
     } catch {
       return [];

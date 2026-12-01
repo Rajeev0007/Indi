@@ -6,6 +6,9 @@ The same game runs in the browser and as a downloadable desktop app. Both connec
 
 ## What's in the game
 
+- **Play Solo (offline) or Online**: Solo runs the full game on your device with no internet or server (progress saved on the device). Online connects to your game server so you meet other players. Choose on the title screen.
+- **New look**: cel-shaded ("toon") graphics, outlined characters with expressive faces, gradient sky with sun glow, drifting clouds and stars, painted ground textures, soft shadows, and a modern glass interface.
+- **More to do**: jump (Space / ⤴) with squash-and-stretch and dust, running dust, a camera that widens at speed, **daily treasure** (8 glowing coins hidden in every state, back every day), **townsfolk** who stroll around and greet you in the local language, **📷 photo mode**, phone vibration, and a graphics-quality switch.
 - **Missions**: people with a **!** over their head give quests. Press E (or tap 💬) to talk. Each mission has a story, objectives shown in a tracker with a direction arrow and distance, glowing items to collect, and some have a timer:
   - *Delhi Darshan* (Ramesh the chaiwala, next to where you start): visit India Gate, the Red Fort and Connaught Place. ₹100.
   - *The Lost Royal Jewel* (Rajasthan): find 3 royal scrolls and the hidden ruby in 5 minutes. ₹150.
@@ -66,6 +69,8 @@ URL options:
 | J | Abandon the current mission |
 | B | Bazaar (shop) |
 | K | Story: the Map of India and your save code |
+| Space | Jump |
+| F | Photo mode |
 
 On phones and tablets: joystick bottom-left, action button bottom-right, drag to look, pinch to zoom.
 
@@ -107,7 +112,12 @@ client/                 Browser game (three.js, no build step)
   js/shop.js            Bazaar panel and coin counter
   js/effects.js         Sound effects, sparkles, confetti
   js/touch.js           Joystick and touch buttons
-  js/shared/missions-data.js  Missions, mission-givers, rewards and shop items (used by client AND server)
+  js/shared/missions-data.js  Missions, mission-givers, rewards, treasure and shop items (used by client AND server)
+  js/shared/engine/     The game engine (players, missions, coins, shop, races, moderation). Runs on the
+                        server for Online, and inside the page/app for Solo (offline)
+  js/offline.js         Solo mode: connects the page to the built-in engine, saves on the device
+  js/style.js           Cel-shaded materials, outlines, painted ground textures
+  js/treasure.js, js/townsfolk.js   Daily treasure coins, strolling townsfolk
   js/shared/state-missions.js The mission and character for every state, and the main story text
   js/shared/mission-spots.js  Where characters and items are placed (generated, see below)
   admin.html            Moderator page (needs ADMIN_TOKEN)
@@ -121,12 +131,11 @@ client/                 Browser game (three.js, no build step)
 server/
   server.js             Static files + WebSocket endpoint /ws + /health
   ws.js                 Small built-in WebSocket implementation (no npm dependency)
-  game.js               Players, chat, teleports, races, missions, coins, shop
+  game.js               The shared engine, saving to files in DATA_DIR (storage.js)
 scripts/check.mjs       Pre-deploy checks (npm run check)
+scripts/engine-test.mjs Plays every mission, collects all treasure, checks saving (node scripts/engine-test.mjs)
 scripts/gen-mission-spots.mjs  Picks safe, reachable spots for mission characters and items
 Dockerfile, docker-entrypoint.sh  Container image for hosting
-  profiles.js           Saves each player's coins, items and missions (DATA_DIR/profiles.json)
-  moderation.js         Chat filter, reports and bans
 desktop/                Electron app for the downloadable version
 ```
 

@@ -96,4 +96,4 @@ export function arrivalPoint(place) {
 }
 
 export const EMOTES = ['namaste', 'wave', 'dance'];
-export const ANIMS = ['idle', 'walk', 'run', 'ride', ...EMOTES];
+export const ANIMS = ['idle', 'walk', 'run', 'ride', 'jump', ...EMOTES];

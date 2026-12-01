@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { WORLD, LANDMARKS, ROADS, RACE_TRACKS, SPAWN, STATES, DELHI_HALF } from './shared/world-data.js';
 import { INDIA_OUTLINE, ISLAND_LAND } from './shared/india-data.js';
 import { makeTextSprite } from './models.js';
+import { toon, groundMaterial } from './style.js';
 import { buildState, buildDecorations } from './states.js';
 
 const GRID = 40; // collision grid cell size in metres
 const STREAM_BUILD = 1300; // build a state when you get this close (metres from its edge)
 const STREAM_SHOW = 1500; // hide built states farther than this
 
-const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const lambert = (color, extra = {}) => toon(color, extra);
 
 const STONE = lambert('#c9a27a');
 const RED_SANDSTONE = lambert('#b5452f');
@@ -35,7 +36,7 @@ function mesh(geo, material, { cast = true, receive = true } = {}) {
 }
 
 function flat(w, d, color, y) {
-  const m = mesh(new THREE.PlaneGeometry(w, d), lambert(color), { cast: false });
+  const m = mesh(new THREE.PlaneGeometry(w, d), groundMaterial(color, w, d), { cast: false });
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   return m;
@@ -43,7 +44,7 @@ function flat(w, d, color, y) {
 
 function disc(radius, color, y, inner = 0) {
   const geo = inner > 0 ? new THREE.RingGeometry(inner, radius, 48) : new THREE.CircleGeometry(radius, 48);
-  const m = mesh(geo, lambert(color), { cast: false });
+  const m = mesh(geo, groundMaterial(color, radius * 2, radius * 2), { cast: false });
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   return m;
@@ -229,7 +230,7 @@ export class World {
     const shape = new THREE.Shape();
     INDIA_OUTLINE.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, -p.z) : shape.lineTo(p.x, -p.z)));
     shape.closePath();
-    const land = mesh(new THREE.ShapeGeometry(shape), lambert('#9fae6c'), { cast: false });
+    const land = mesh(new THREE.ShapeGeometry(shape), groundMaterial('#9fae6c', 0, 0, { meters: true }), { cast: false });
     land.rotation.x = -Math.PI / 2;
     this.root.add(land);
     for (const isl of ISLAND_LAND) {
@@ -256,10 +257,11 @@ export class World {
   }
 
   _roads() {
-    const roadMat = lambert('#3b3b3e');
+    const roadMat = null; // per-road textured material below
     const lineMat = lambert('#e8e2c8');
     for (const r of ROADS) {
-      const m = mesh(new THREE.PlaneGeometry(r.w, r.d), roadMat, { cast: false });
+      void roadMat;
+      const m = mesh(new THREE.PlaneGeometry(r.w, r.d), groundMaterial('#3b3b3e', r.w, r.d), { cast: false });
       m.rotation.x = -Math.PI / 2;
       m.position.set(r.x, 0.04, r.z);
       this.root.add(m);
@@ -710,7 +712,7 @@ export class World {
   _checkpointRing() {
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(8, 0.6, 10, 40),
-      new THREE.MeshLambertMaterial({ color: '#ff9933', emissive: '#ff9933', emissiveIntensity: 0.7, transparent: true, opacity: 0.85 }),
+      toon('#ff9933', { emissive: '#ff9933', emissiveIntensity: 0.7, transparent: true, opacity: 0.85 }),
     );
     ring.visible = false;
     this.scene.add(ring);

@@ -1,6 +1,6 @@
 # Indi: Bharat Explorer
 
-A multiplayer open-world game set in India. Explore all 28 states and 8 union territories, take on missions from local characters, earn coins, shop at the bazaar, race auto-rickshaws, and meet other players live. It runs in any web browser (desktop and phone) and as a downloadable desktop app.
+A multiplayer open-world game set in India. Explore all 28 states and 8 union territories, take on missions from local characters, earn coins, shop at the bazaar, race auto-rickshaws, and meet other players live. It runs in any web browser (desktop and phone), as an Android app that also plays **offline**, and as a desktop app.
 
 | | |
 |---|---|

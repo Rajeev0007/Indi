@@ -2,9 +2,30 @@ plugins {
     id "com.android.application"
 }
 
-// Set by the GitHub workflow. GAME_SERVER_URL is optional: without it the app asks on first start.
+// Set by the GitHub workflow. GAME_SERVER_URL is optional: it pre-fills the "Online" server address.
 def serverUrl = (System.getenv("GAME_SERVER_URL") ?: "").trim()
 def buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInteger()
+
+// The whole game (web client + three.js) is copied into the APK, so Solo mode works with no internet.
+def gameDir = file("../../bharat-explorer")
+def threeDir = new File(gameDir, "node_modules/three/build")
+def generatedAssets = layout.buildDirectory.dir("generated/gameAssets")
+
+tasks.register("copyGameAssets", Copy) {
+    doFirst {
+        if (!new File(threeDir, "three.module.js").exists()) {
+            throw new GradleException("three.js is missing. Run 'npm install' in bharat-explorer first.")
+        }
+    }
+    into(generatedAssets.map { it.dir("game") })
+    from(new File(gameDir, "client")) {
+        exclude "admin.html", "sw.js"
+    }
+    from(threeDir) {
+        include "three.module.js", "three.core.js"
+        into "vendor/three"
+    }
+}
 
 android {
     namespace "com.bharatexplorer.game"
@@ -15,7 +36,7 @@ android {
         minSdk 24          // Android 7.0 and newer
         targetSdk 36
         versionCode buildNumber
-        versionName "1.0.${buildNumber}"
+        versionName "2.0.${buildNumber}"
         buildConfigField "String", "DEFAULT_SERVER_URL", "\"${serverUrl.replace('"', '')}\""
     }
 
@@ -23,8 +44,14 @@ android {
         buildConfig true
     }
 
+    sourceSets {
+        main.assets.srcDir(generatedAssets)
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+tasks.named("preBuild") { dependsOn("copyGameAssets") }

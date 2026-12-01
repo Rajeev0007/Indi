@@ -3,12 +3,13 @@
 // which is the side players arrive from.
 import * as THREE from 'three';
 import { makeTextSprite } from './models.js';
+import { toon, groundMaterial } from './style.js';
 
 // ---------- Small helpers ----------
 const materials = new Map();
 function M(color, opts) {
   const key = color + (opts ? JSON.stringify(opts) : '');
-  if (!materials.has(key)) materials.set(key, new THREE.MeshLambertMaterial({ color, ...opts }));
+  if (!materials.has(key)) materials.set(key, toon(color, opts));
   return materials.get(key);
 }
 
@@ -52,14 +53,14 @@ function prism(g, width, height, length, color, x, y, z, alongZ = true) {
   return m;
 }
 function water(g, w, d, x, z, color = '#3d8fc4', y = 0.08) {
-  const m = put(g, new THREE.PlaneGeometry(w, d), M(color), x, y, z);
+  const m = put(g, new THREE.PlaneGeometry(w, d), groundMaterial(color, w, d), x, y, z);
   m.rotation.x = -Math.PI / 2;
   m.castShadow = false;
   return m;
 }
 function disc(g, r, color, x = 0, z = 0, y = 0.06, inner = 0) {
   const geo = inner > 0 ? new THREE.RingGeometry(inner, r, 40) : new THREE.CircleGeometry(r, 40);
-  const m = put(g, geo, M(color), x, y, z);
+  const m = put(g, geo, groundMaterial(color, r * 2, r * 2), x, y, z);
   m.rotation.x = -Math.PI / 2;
   m.castShadow = false;
   return m;
@@ -1194,7 +1195,7 @@ export function buildDecorations(world, out, parent = world.root) {
   if (out.houses.length) {
     const geo = new THREE.BoxGeometry(1, 1, 1);
     geo.translate(0, 0.5, 0);
-    const houses = add(new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), out.houses.length));
+    const houses = add(new THREE.InstancedMesh(geo, toon('#ffffff'), out.houses.length));
     out.houses.forEach((h, i) => {
       houses.setMatrixAt(i, m.makeScale(h.w, h.h, h.d).setPosition(h.x, 0, h.z));
       houses.setColorAt(i, color.set(h.color));
@@ -1205,7 +1206,7 @@ export function buildDecorations(world, out, parent = world.root) {
       const rgeo = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4);
       rgeo.rotateY(Math.PI / 4);
       rgeo.translate(0, 0.5, 0);
-      const roofs = add(new THREE.InstancedMesh(rgeo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), roofed.length));
+      const roofs = add(new THREE.InstancedMesh(rgeo, toon('#ffffff'), roofed.length));
       roofed.forEach((h, i) => {
         roofs.setMatrixAt(i, m.makeScale(h.w * 1.15, 3, h.d * 1.15).setPosition(h.x, h.h, h.z));
         roofs.setColorAt(i, color.set(h.roof));
@@ -1220,7 +1221,7 @@ export function buildDecorations(world, out, parent = world.root) {
     const trunkGeo = new THREE.CylinderGeometry(0.3, 0.4, 3, 6);
     trunkGeo.translate(0, 1.5, 0);
     const trunks = add(new THREE.InstancedMesh(trunkGeo, M('#6b4a2f'), broad.length));
-    const leaves = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.6, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), broad.length));
+    const leaves = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.6, 0), toon('#ffffff'), broad.length));
     broad.forEach((t, i) => {
       trunks.setMatrixAt(i, m.makeScale(t.s, t.s, t.s).setPosition(t.x, 0, t.z));
       leaves.setMatrixAt(i, m.makeScale(t.s, t.s * 0.9, t.s).setPosition(t.x, 4.2 * t.s, t.z));
@@ -1270,7 +1271,7 @@ export function buildDecorations(world, out, parent = world.root) {
     const geo = new THREE.ConeGeometry(1, 1, 9);
     geo.translate(0, 0.5, 0);
     const mats = { green: '#5d7a4a', snowcap: '#6f6a62', snow: '#d9e2e8', brown: '#8f7a62' };
-    const mtns = add(new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), out.mountains.length));
+    const mtns = add(new THREE.InstancedMesh(geo, toon('#ffffff'), out.mountains.length));
     const capped = out.mountains.filter((mt) => mt.type !== 'green');
     const caps = capped.length ? add(new THREE.InstancedMesh(geo, M('#f7fbff', { flatShading: true }), capped.length)) : null;
     out.mountains.forEach((mt, i) => {
@@ -1296,7 +1297,7 @@ export function buildDecorations(world, out, parent = world.root) {
   if (out.fields.length) {
     const geo = new THREE.PlaneGeometry(1, 1);
     geo.rotateX(-Math.PI / 2);
-    const fields = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), out.fields.length);
+    const fields = new THREE.InstancedMesh(geo, toon('#ffffff'), out.fields.length);
     fields.receiveShadow = true;
     out.fields.forEach((f, i) => {
       fields.setMatrixAt(i, m.makeScale(f.w, 1, f.d).setPosition(f.x, 0.04, f.z));

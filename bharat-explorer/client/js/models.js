@@ -1,8 +1,9 @@
 // Player avatar (character + auto-rickshaw), cow and text labels.
 import * as THREE from 'three';
+import { toon } from './style.js';
 import { createCharacter, poseFor, applyPose, applyAccessories, AUTO_PAINTS } from './character.js';
 
-const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const mat = (color, extra = {}) => toon(color, extra);
 
 const BLACK = mat('#111111');
 
@@ -24,12 +25,12 @@ export function createAutoRickshaw() {
   canopy.position.set(0, 2.15, -0.1);
   const pillarF = box(1.4, 1.0, 0.08, yellow);
   pillarF.position.set(0, 1.6, 1.0);
-  pillarF.material = new THREE.MeshLambertMaterial({ color: '#9fd3ff', transparent: true, opacity: 0.45 });
+  pillarF.material = toon('#9fd3ff', { transparent: true, opacity: 0.45 });
   const back = box(1.6, 1.3, 0.1, yellow);
   back.position.set(0, 1.5, -1.25);
   const light = new THREE.Mesh(
     new THREE.SphereGeometry(0.13, 8, 6),
-    new THREE.MeshLambertMaterial({ color: '#fff6c2', emissive: '#fff2a0', emissiveIntensity: 0.6 }),
+    toon('#fff6c2', { emissive: '#fff2a0', emissiveIntensity: 0.6 }),
   );
   light.position.set(0, 1.05, 1.52);
   g.add(lower, nose, canopy, pillarF, back, light);
@@ -73,7 +74,8 @@ export function createCow() {
   return g;
 }
 
-export function makeTextSprite(text, { bg = 'rgba(10,18,48,0.65)', color = '#ffffff', size = 28, scale = 0.012 } = {}) {
+// screen: size in screen units (keeps the same size at any distance) instead of metres.
+export function makeTextSprite(text, { bg = 'rgba(10,18,48,0.65)', color = '#ffffff', size = 28, scale = 0.012, screen = 0 } = {}) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const font = `600 ${size}px system-ui, sans-serif`;
@@ -94,8 +96,9 @@ export function makeTextSprite(text, { bg = 'rgba(10,18,48,0.65)', color = '#fff
   ctx.fillText(text, width / 2, height / 2 + 1);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
-  sprite.scale.set(width * scale, height * scale, 1);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, sizeAttenuation: !screen }));
+  if (screen) sprite.scale.set((width / height) * screen, screen, 1);
+  else sprite.scale.set(width * scale, height * scale, 1);
   return sprite;
 }
 
@@ -115,8 +118,8 @@ export class Avatar {
     this.auto.visible = false;
     this.setEquipped(looks.equipped || {});
     this.group.add(this.character, this.auto);
-    this.label = makeTextSprite(name);
-    this.label.position.y = 2.25;
+    this.label = makeTextSprite(name, { size: 30, screen: 0.034 });
+    this.label.position.y = 2.15;
     this.group.add(this.label);
     this.bubble = null;
     this.bubbleUntil = 0;
@@ -139,7 +142,7 @@ export class Avatar {
     this.auto.visible = riding;
     // Seated on the driver's seat (about 1.2 m up) behind the handlebar.
     this.character.position.set(0, riding ? 0.35 : 0, riding ? 0.3 : 0);
-    this.label.position.y = riding ? 2.75 : 2.25;
+    this.label.position.y = riding ? 2.75 : 2.15;
   }
 
   showBubble(text, now) {
@@ -148,8 +151,8 @@ export class Avatar {
       disposeSprite(this.bubble);
     }
     const short = text.length > 40 ? text.slice(0, 39) + '…' : text;
-    this.bubble = makeTextSprite(short, { bg: 'rgba(255,255,255,0.92)', color: '#111', size: 26 });
-    this.bubble.position.y = this.label.position.y + 0.6;
+    this.bubble = makeTextSprite(short, { bg: 'rgba(255,255,255,0.94)', color: '#111', size: 28, screen: 0.036 });
+    this.bubble.position.y = this.label.position.y + 0.45;
     this.group.add(this.bubble);
     this.bubbleUntil = now + 6000;
   }
@@ -158,7 +161,11 @@ export class Avatar {
     this.time += dt;
     const riding = this.mode === 'r';
     if (riding) for (const w of this.auto.userData.wheels) w.rotation.x += (speed * dt) / 0.35;
-    applyPose(this.parts, poseFor(anim, this.time, riding), Math.min(1, dt * 12));
+    applyPose(this.parts, poseFor(anim, this.time, riding), Math.min(1, dt * (anim === 'jump' ? 18 : 12)));
+    // Squash on landing (+1) and stretch on take-off (-1), springing back to normal.
+    this.squash = (this.squash || 0) * Math.max(0, 1 - dt * 7);
+    const sq = this.squash;
+    this.character.scale.set(1 + sq * 0.12, 1 - sq * 0.16, 1 + sq * 0.12);
 
     if (this.bubble && now > this.bubbleUntil) {
       this.group.remove(this.bubble);

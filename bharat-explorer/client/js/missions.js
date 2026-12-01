@@ -2,11 +2,12 @@
 // The server decides progress; this file only shows it.
 import * as THREE from 'three';
 import { MISSIONS, NPCS } from './shared/missions-data.js';
+import { toon } from './style.js';
 
 const $ = (id) => document.getElementById(id);
 
 // ---------- 3D items ----------
-const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+const lam = (c, o = {}) => toon(c, o);
 function itemModel(kind) {
   const g = new THREE.Group();
   const add = (geo, m, x = 0, y = 0, z = 0) => { const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = true; g.add(mesh); return mesh; };

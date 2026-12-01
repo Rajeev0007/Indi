@@ -1,6 +1,10 @@
-// WebSocket connection to the game server, with automatic reconnect.
+// Connection to the game: a WebSocket to the server (online), or the built-in engine (offline).
+import { LocalSocket } from './offline.js';
+
 export class Network {
   constructor({ onMessage, onStatus }) {
+    this.mode = 'online'; // 'online' | 'offline'
+    this.serverUrl = ''; // online server, e.g. https://mygame.up.railway.app (default: this page's server)
     this.onMessage = onMessage;
     this.onStatus = onStatus;
     this.ws = null;
@@ -10,18 +14,19 @@ export class Network {
   }
 
   get url() {
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${proto}//${location.host}/ws`;
+    const base = new URL(this.serverUrl || location.href);
+    return `${base.protocol === 'https:' ? 'wss:' : 'ws:'}//${base.host}/ws`;
   }
 
   // getJoinInfo is called on every (re)connect so the player can resume where they were.
-  connect(getJoinInfo) {
+  connect(getJoinInfo, mode = 'online') {
     this.getJoinInfo = getJoinInfo;
+    this.mode = mode;
     this._open();
   }
 
   _open() {
-    const ws = new WebSocket(this.url);
+    const ws = this.mode === 'offline' ? new LocalSocket() : new WebSocket(this.url);
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 0;
@@ -42,6 +47,6 @@ export class Network {
   }
 
   send(msg) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(msg));
   }
 }

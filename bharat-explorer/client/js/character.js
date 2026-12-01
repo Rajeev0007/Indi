@@ -1,6 +1,7 @@
 // Built-in human character: smooth body with joints (hips, knees, shoulders, elbows), a face,
 // and Indian outfits. Two styles: 'm' (kurta-pajama) and 'f' (anarkali kurti with dupatta).
 import * as THREE from 'three';
+import { toon, addOutline } from './style.js';
 
 export const SKIN_TONES = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a21'];
 export const STYLES = ['m', 'f'];
@@ -10,7 +11,7 @@ export const HIP_HEIGHT = 0.865;
 const cache = new Map();
 function mat(color, roughness = 0.85) {
   const key = color + roughness;
-  if (!cache.has(key)) cache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 }));
+  if (!cache.has(key)) cache.set(key, toon(color));
   return cache.get(key);
 }
 
@@ -59,7 +60,9 @@ export function createCharacter(color, { style = 'm', skin = 2 } = {}) {
 
   // Legs: hip -> knee -> foot (mojari shoes).
   const legs = [-1, 1].map((s) => {
-    const foot = mesh(new THREE.BoxGeometry(0.1, 0.06, 0.24), shoeMat, 0, 0, 0.05);
+    const foot = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 4, 8), shoeMat, 0, 0, 0.05);
+    foot.rotation.x = Math.PI / 2;
+    foot.scale.set(1.1, 1, 0.75);
     const l = limb({ upperLen: 0.34, lowerLen: 0.34, upperR: 0.075, lowerR: 0.06, upperMat: bottoms, lowerMat: bottoms, end: foot });
     l.pivot.position.set(s * 0.095, HIP_HEIGHT, 0);
     body.add(l.pivot);
@@ -90,52 +93,104 @@ export function createCharacter(color, { style = 'm', skin = 2 } = {}) {
     body.add(dupatta);
   }
 
-  // Neck and head.
-  body.add(mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 10), skinMat, 0, 1.52, 0));
+  // Neck and head. The head is drawn a little larger than life for a friendly, stylised look.
+  body.add(mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.12, 10), skinMat, 0, 1.53, 0));
   const head = new THREE.Group();
-  head.position.y = 1.66;
+  head.position.y = 1.72;
+  head.scale.setScalar(1.38);
   body.add(head);
-  const skull = mesh(new THREE.SphereGeometry(0.11, 20, 16), skinMat);
-  skull.scale.set(0.88, 1.08, 0.95);
+  const skull = mesh(new THREE.SphereGeometry(0.11, 24, 18), skinMat);
+  skull.scale.set(0.92, 1.04, 0.96);
   head.add(skull);
+  // Jaw: a softer, slightly narrower chin.
+  const jaw = mesh(new THREE.SphereGeometry(0.085, 16, 12), skinMat, 0, -0.045, 0.012);
+  jaw.scale.set(0.95, 0.8, 0.95);
+  head.add(jaw);
   const white = mat('#ffffff', 0.4);
-  const iris = mat('#2b1a10', 0.3);
+  const iris = mat(female ? '#3b2314' : '#2b1a10', 0.3);
+  const shine = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const blush = new THREE.MeshBasicMaterial({ color: '#ff8a80', transparent: true, opacity: 0.35, depthWrite: false });
+  const lash = mat('#120c09');
   for (const s of [-1, 1]) {
-    head.add(mesh(new THREE.SphereGeometry(0.017, 10, 8), white, s * 0.038, 0.012, 0.088));
-    head.add(mesh(new THREE.SphereGeometry(0.009, 8, 6), iris, s * 0.038, 0.012, 0.103));
-    const brow = mesh(new THREE.BoxGeometry(0.035, 0.007, 0.01), hairMat, s * 0.038, 0.043, 0.097);
-    brow.rotation.z = s * -0.12;
+    const eye = mesh(new THREE.SphereGeometry(0.024, 14, 10), white, s * 0.04, 0.008, 0.083);
+    eye.scale.set(1, 1.15, 0.6);
+    head.add(eye);
+    const pupil = mesh(new THREE.SphereGeometry(0.0145, 12, 10), iris, s * 0.04, 0.004, 0.096);
+    pupil.scale.set(1, 1.2, 0.5);
+    head.add(pupil);
+    head.add(mesh(new THREE.SphereGeometry(0.0045, 6, 4), shine, s * 0.04 + 0.006, 0.013, 0.1)); // eye highlight
+    const lid = mesh(new THREE.BoxGeometry(0.05, 0.007, 0.012), lash, s * 0.04, 0.034, 0.093);
+    lid.rotation.z = s * -0.08;
+    head.add(lid);
+    if (female) {
+      const flick = mesh(new THREE.BoxGeometry(0.014, 0.005, 0.01), lash, s * 0.066, 0.036, 0.088);
+      flick.rotation.z = s * 0.5;
+      head.add(flick);
+    }
+    const brow = mesh(new THREE.BoxGeometry(0.04, 0.009, 0.01), hairMat, s * 0.04, 0.056, 0.098);
+    brow.rotation.z = s * -0.15;
     head.add(brow);
-    head.add(mesh(new THREE.SphereGeometry(0.022, 8, 6), skinMat, s * 0.095, 0.0, 0));
+    const cheek = mesh(new THREE.CircleGeometry(0.018, 12), blush, s * 0.062, -0.026, 0.094);
+    cheek.rotation.y = s * 0.5;
+    head.add(cheek);
+    head.add(mesh(new THREE.SphereGeometry(0.022, 8, 6), skinMat, s * 0.1, 0.0, 0)); // ears
   }
-  const nose = mesh(new THREE.ConeGeometry(0.014, 0.04, 6), skinMat, 0, -0.012, 0.102);
-  nose.rotation.x = Math.PI / 2;
+  const nose = mesh(new THREE.SphereGeometry(0.013, 8, 6), skinMat, 0, -0.018, 0.105);
+  nose.scale.set(0.9, 1.1, 1);
   head.add(nose);
-  head.add(mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), mat('#8a3b3b', 0.5), 0, -0.052, 0.094));
+  // Smile.
+  const smile = mesh(new THREE.TorusGeometry(0.02, 0.0045, 6, 12, Math.PI), mat(female ? '#b0414a' : '#7a3434'), 0, -0.047, 0.098);
+  smile.rotation.z = Math.PI;
+  head.add(smile);
 
   // Hair.
-  // Covers only the top of the head so the hairline sits above the eyebrows.
-  const hairCap = mesh(new THREE.SphereGeometry(0.118, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.38), hairMat, 0, 0.012, -0.008);
-  hairCap.scale.set(0.92, 1.06, 1.0);
+  const hairCap = mesh(new THREE.SphereGeometry(0.12, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.42), hairMat, 0, 0.014, -0.01);
+  hairCap.scale.set(0.95, 1.08, 1.02);
   head.add(hairCap);
+  const back = mesh(new THREE.SphereGeometry(0.115, 16, 12), hairMat, 0, female ? -0.02 : 0.005, -0.03);
+  back.scale.set(0.97, female ? 1.08 : 0.88, 0.9);
+  head.add(back);
   if (female) {
-    head.add(mesh(new THREE.SphereGeometry(0.008, 8, 6), mat('#c0392b', 0.4), 0, 0.03, 0.104)); // bindi
-    const back = mesh(new THREE.SphereGeometry(0.115, 16, 12), hairMat, 0, -0.02, -0.03);
-    back.scale.set(0.95, 1.05, 0.9);
-    head.add(back);
-    const braid = mesh(new THREE.CapsuleGeometry(0.035, 0.42, 4, 8), hairMat, 0, -0.34, -0.1);
-    braid.rotation.x = 0.12;
+    head.add(mesh(new THREE.SphereGeometry(0.009, 8, 6), mat('#c0392b', 0.4), 0, 0.044, 0.108)); // bindi
+    // Middle parting with two soft side sweeps.
+    for (const s of [-1, 1]) {
+      const sweep = mesh(new THREE.SphereGeometry(0.06, 12, 8), hairMat, s * 0.06, 0.07, 0.05);
+      sweep.scale.set(1.1, 0.55, 0.9);
+      sweep.rotation.z = s * 0.4;
+      head.add(sweep);
+    }
+    const bun = mesh(new THREE.SphereGeometry(0.05, 12, 10), hairMat, 0, -0.03, -0.12);
+    head.add(bun);
+    const braid = mesh(new THREE.CapsuleGeometry(0.032, 0.36, 4, 8), hairMat, 0, -0.27, -0.12);
+    braid.rotation.x = 0.1;
     head.add(braid);
-    for (const s of [-1, 1]) head.add(mesh(new THREE.SphereGeometry(0.012, 8, 6), mat('#d4af37', 0.3), s * 0.1, -0.035, 0));
+    const flowers = mat('#fff8e1');
+    for (let i = 0; i < 5; i++) {
+      const a = -0.9 + i * 0.45;
+      head.add(mesh(new THREE.SphereGeometry(0.012, 6, 4), flowers, Math.sin(a) * 0.055, -0.03 + Math.cos(a) * 0.04, -0.15));
+    }
+    for (const s of [-1, 1]) {
+      const ring = mesh(new THREE.TorusGeometry(0.014, 0.004, 6, 12), mat('#d4af37'), s * 0.102, -0.038, 0.01);
+      ring.rotation.y = Math.PI / 2;
+      head.add(ring);
+    }
   } else {
-    const back = mesh(new THREE.SphereGeometry(0.112, 16, 12), hairMat, 0, 0.0, -0.03);
-    back.scale.set(0.95, 0.85, 0.85);
-    head.add(back);
+    // Side-swept quiff at the front.
+    for (const [x, y, z, r, rz] of [[-0.045, 0.1, 0.06, 0.05, 0.5], [0.0, 0.115, 0.055, 0.055, 0.1], [0.045, 0.105, 0.045, 0.045, -0.4]]) {
+      const tuft = mesh(new THREE.SphereGeometry(r, 10, 8), hairMat, x, y, z);
+      tuft.scale.set(1.2, 0.7, 1);
+      tuft.rotation.z = rz;
+      head.add(tuft);
+    }
+    for (const s of [-1, 1]) {
+      const side = mesh(new THREE.BoxGeometry(0.02, 0.06, 0.06), hairMat, s * 0.108, 0.03, -0.01);
+      head.add(side);
+    }
   }
 
   // Arms: shoulder -> elbow -> hand, in full kurta sleeves (women: three-quarter sleeves).
   const arms = [-1, 1].map((s) => {
-    const hand = mesh(new THREE.SphereGeometry(0.042, 10, 8), skinMat);
+    const hand = mesh(new THREE.SphereGeometry(0.05, 10, 8), skinMat);
     hand.scale.set(0.8, 1.1, 0.6);
     const l = limb({ upperLen: 0.22, lowerLen: 0.2, upperR: 0.05, lowerR: 0.042, upperMat: outfit, lowerMat: female ? skinMat : outfit, end: hand });
     l.pivot.position.set(s * 0.215, 1.4, 0);
@@ -149,6 +204,7 @@ export function createCharacter(color, { style = 'm', skin = 2 } = {}) {
     return l;
   });
 
+  addOutline(root, 0.012);
   root.userData.parts = {
     body, head,
     legL: legs[0].pivot, legR: legs[1].pivot, kneeL: legs[0].joint, kneeR: legs[1].joint,
@@ -184,6 +240,15 @@ export function poseFor(anim, t, riding) {
       p.bob = Math.abs(Math.cos(t * (run ? 11 : 7.5))) * (run ? 0.05 : 0.025);
       break;
     }
+    case 'jump':
+      p.armLz = -2.2;
+      p.armRz = 2.2;
+      p.elbowL = p.elbowR = -0.4;
+      p.legL = -0.6;
+      p.legR = 0.2;
+      p.kneeL = 1.1;
+      p.kneeR = 0.6;
+      break;
     case 'namaste':
       p.armL = p.armR = -0.55;
       p.armLz = 0.35;

@@ -3,13 +3,15 @@ package com.bharatexplorer.game;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ContentValues;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -19,43 +21,45 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.window.OnBackInvokedDispatcher;
 
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
+
 /**
- * Bharat Explorer for Android: a full-screen web view that opens the game from your game server,
- * so phone players meet browser and desktop players in the same world.
- * On first start (or when the server can't be reached) it shows a setup screen to enter the server address.
+ * Bharat Explorer for Android.
+ * The game is built into the app and served from https://appassets.androidplatform.net/, so Solo mode
+ * plays fully offline. "Online" opens a game server's address so phone players meet everyone else.
  */
 public class MainActivity extends Activity {
-    private static final String PREFS = "bharat";
-    private static final String KEY_SERVER = "server_url";
-    private static final String SETUP_PAGE = "file:///android_asset/setup.html";
+    private static final String ASSET_HOST = "appassets.androidplatform.net";
+    private static final String HOME = "https://" + ASSET_HOST + "/index.html";
 
     private WebView web;
-    private SharedPreferences prefs;
-    // The setup bridge only works while our own setup page is showing, never on a web page.
-    private volatile boolean onSetupPage = false;
+    private volatile String currentUrl = "";
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        window.setStatusBarColor(Color.parseColor("#0a1230"));
-        window.setNavigationBarColor(Color.parseColor("#0a1230"));
+        window.setStatusBarColor(Color.parseColor("#0b1026"));
+        window.setNavigationBarColor(Color.parseColor("#0b1026"));
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0a1230"));
+        web.setBackgroundColor(Color.parseColor("#0b1026"));
         setContentView(web);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);          // saved name, outfit and save code
+        s.setDomStorageEnabled(true);          // name, outfit, solo progress and save codes
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false); // sound effects
         s.setLoadWithOverviewMode(true);
@@ -66,34 +70,25 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setUserAgentString(s.getUserAgentString() + " BharatExplorerApp/" + BuildConfig.VERSION_NAME);
 
-        web.addJavascriptInterface(new SetupBridge(), "BharatApp");
+        web.addJavascriptInterface(new Bridge(), "BharatApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new GameClient());
 
-        // Android 13+ delivers the Back gesture through this callback (onBackPressed is not called
-        // for apps targeting Android 16).
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
-
-        String server = savedServer();
-        if (server.isEmpty()) showSetup("");
-        else web.loadUrl(server);
+        web.loadUrl(HOME);
         hideSystemBars();
     }
 
-    private String savedServer() {
-        String saved = prefs.getString(KEY_SERVER, "");
-        if (saved == null || saved.isEmpty()) saved = BuildConfig.DEFAULT_SERVER_URL;
-        return saved == null ? "" : saved;
+    private boolean onBundledPage() {
+        Uri u = Uri.parse(currentUrl);
+        return ASSET_HOST.equals(u.getHost());
     }
 
-    private void showSetup(String error) {
-        String url = SETUP_PAGE + "?server=" + Uri.encode(savedServer()) + "&error=" + Uri.encode(error)
-                + "&version=" + Uri.encode(BuildConfig.VERSION_NAME);
-        onSetupPage = true;
-        web.loadUrl(url);
+    private void goHome(String error) {
+        web.loadUrl(error == null || error.isEmpty() ? HOME : HOME + "?error=" + Uri.encode(error));
     }
 
     /** Turns "192.168.1.5:3000" or "mygame.up.railway.app" into a full address. Returns "" if invalid. */
@@ -102,47 +97,108 @@ public class MainActivity extends Activity {
         String s = input.trim();
         if (s.isEmpty()) return "";
         if (!s.startsWith("http://") && !s.startsWith("https://")) {
-            // Local network addresses usually have no HTTPS; online hosts always do.
             boolean local = s.startsWith("192.168.") || s.startsWith("10.") || s.startsWith("172.") || s.startsWith("localhost");
             s = (local ? "http://" : "https://") + s;
         }
         Uri u = Uri.parse(s);
-        if (u.getHost() == null || u.getHost().isEmpty()) return "";
+        if (u.getHost() == null || u.getHost().isEmpty() || ASSET_HOST.equals(u.getHost())) return "";
         String port = u.getPort() > 0 ? ":" + u.getPort() : "";
         return u.getScheme() + "://" + u.getHost() + port + "/";
     }
 
-    private boolean isGameUrl(Uri uri) {
-        Uri server = Uri.parse(savedServer());
-        return server.getHost() != null && server.getHost().equalsIgnoreCase(uri.getHost())
-                && server.getPort() == uri.getPort() && server.getScheme().equalsIgnoreCase(uri.getScheme());
+    private class Bridge {
+        /** Called by the built-in title screen when you choose "Online". */
+        @JavascriptInterface
+        public boolean openServer(String address) {
+            if (!onBundledPage()) return false;
+            final String url = normalise(address);
+            if (url.isEmpty()) return false;
+            runOnUiThread(() -> web.loadUrl(url));
+            return true;
+        }
+
+        @JavascriptInterface
+        public String defaultServer() {
+            return BuildConfig.DEFAULT_SERVER_URL;
+        }
+
+        /** Saves a photo-mode picture to Pictures/BharatExplorer (Android 10+). */
+        @JavascriptInterface
+        public boolean savePhoto(String base64Jpeg, String fileName) {
+            if (Build.VERSION.SDK_INT < 29 || base64Jpeg == null || base64Jpeg.length() > 20_000_000) return false;
+            try {
+                byte[] bytes = Base64.decode(base64Jpeg, Base64.DEFAULT);
+                ContentValues v = new ContentValues();
+                String name = fileName == null ? "bharat-explorer.jpg" : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BharatExplorer");
+                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) return false;
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) return false;
+                    out.write(bytes);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
     }
 
-    private class SetupBridge {
-        @JavascriptInterface
-        public String connect(String address) {
-            if (!onSetupPage) return "";
-            final String url = normalise(address);
-            if (url.isEmpty()) return "";
-            prefs.edit().putString(KEY_SERVER, url).apply();
-            runOnUiThread(() -> web.loadUrl(url));
-            return url;
-        }
+    private static final Map<String, String> MIME = new HashMap<>();
+    static {
+        MIME.put("html", "text/html");
+        MIME.put("js", "text/javascript");
+        MIME.put("css", "text/css");
+        MIME.put("json", "application/json");
+        MIME.put("webmanifest", "application/manifest+json");
+        MIME.put("png", "image/png");
+        MIME.put("svg", "image/svg+xml");
+        MIME.put("ico", "image/x-icon");
     }
 
     private class GameClient extends WebViewClient {
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
-            onSetupPage = url != null && url.startsWith(SETUP_PAGE);
+            currentUrl = url == null ? "" : url;
+        }
+
+        /** Serves the built-in game files for https://appassets.androidplatform.net/... */
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri u = request.getUrl();
+            if (!ASSET_HOST.equals(u.getHost())) return null;
+            String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
+            if (path.contains("..")) return notFound();
+            String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase();
+            try {
+                InputStream in = getAssets().open("game" + path);
+                WebResourceResponse r = new WebResourceResponse(MIME.getOrDefault(ext, "application/octet-stream"), "utf-8", in);
+                Map<String, String> h = new HashMap<>();
+                h.put("Cache-Control", "no-cache");
+                r.setResponseHeaders(h);
+                return r;
+            } catch (Exception e) {
+                return notFound();
+            }
+        }
+
+        private WebResourceResponse notFound() {
+            WebResourceResponse r = new WebResourceResponse("text/plain", "utf-8", null);
+            r.setStatusCodeAndReasonPhrase(404, "Not Found");
+            return r;
         }
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             String scheme = uri.getScheme() == null ? "" : uri.getScheme();
-            if (scheme.equals("file")) return !uri.toString().startsWith(SETUP_PAGE);
-            if (isGameUrl(uri)) return false;
-            // Anything else (other websites, email links) opens outside the game.
+            if (scheme.equals("http") || scheme.equals("https")) {
+                // Game pages (built-in or the server you opened) stay in the app; rules and privacy pages too.
+                Uri cur = Uri.parse(currentUrl);
+                if (ASSET_HOST.equals(uri.getHost()) || (cur.getHost() != null && cur.getHost().equalsIgnoreCase(uri.getHost()))) return false;
+            }
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
             } catch (Exception ignored) {
@@ -153,8 +209,8 @@ public class MainActivity extends Activity {
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-            if (request.isForMainFrame() && !onSetupPage) {
-                showSetup("Could not reach " + savedServer() + " (" + error.getDescription() + ")");
+            if (request.isForMainFrame() && !ASSET_HOST.equals(request.getUrl().getHost())) {
+                goHome("Could not reach " + request.getUrl().getHost() + " (" + error.getDescription() + "). You can play Solo, or check the address and your internet.");
             }
         }
     }
@@ -166,16 +222,21 @@ public class MainActivity extends Activity {
     }
 
     private void handleBack() {
-        if (onSetupPage) {
-            if (!savedServer().isEmpty()) web.loadUrl(savedServer());
-            else finish();
+        if (onBundledPage()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Bharat Explorer")
+                    .setItems(new CharSequence[]{"Continue playing", "Main menu", "Exit"}, (d, which) -> {
+                        if (which == 1) goHome("");
+                        else if (which == 2) finish();
+                    })
+                    .show();
             return;
         }
         new AlertDialog.Builder(this)
-                .setTitle("Bharat Explorer")
-                .setItems(new CharSequence[]{"Continue playing", "Reload game", "Change server", "Exit"}, (d, which) -> {
+                .setTitle("Online game")
+                .setItems(new CharSequence[]{"Continue playing", "Reload", "Leave and play Solo", "Exit"}, (d, which) -> {
                     if (which == 1) web.reload();
-                    else if (which == 2) showSetup("");
+                    else if (which == 2) goHome("");
                     else if (which == 3) finish();
                 })
                 .show();
@@ -205,6 +266,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        // Give the game a chance to save solo progress.
+        web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null);
         super.onPause();
         web.onPause();
     }
