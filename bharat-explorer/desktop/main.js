@@ -4,13 +4,22 @@ const { app, BrowserWindow, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const DEFAULT_URL = 'http://localhost:3000';
+
 function readServerUrl() {
-  if (process.env.GAME_SERVER_URL) return process.env.GAME_SERVER_URL;
+  let url = process.env.GAME_SERVER_URL;
+  if (!url) {
+    try {
+      const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+      url = cfg.serverUrl;
+    } catch { /* use default */ }
+  }
   try {
-    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
-    if (cfg.serverUrl) return cfg.serverUrl;
-  } catch { /* use default */ }
-  return 'http://localhost:3000';
+    const parsed = new URL(url || DEFAULT_URL);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href.replace(/\/$/, '');
+  } catch { /* invalid */ }
+  console.error(`Invalid server address "${url}", using ${DEFAULT_URL}`);
+  return DEFAULT_URL;
 }
 
 const SERVER_URL = readServerUrl();
@@ -39,9 +48,13 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (event, url) => {
     if (url.startsWith('file://')) return;
-    if (new URL(url).origin !== SERVER_ORIGIN) event.preventDefault();
+    let origin = null;
+    try { origin = new URL(url).origin; } catch { /* invalid URL */ }
+    if (origin !== SERVER_ORIGIN) event.preventDefault();
   });
-  win.webContents.on('did-fail-load', (_e, _code, _desc, url, isMainFrame) => {
+  win.webContents.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {
+    // -3 (ERR_ABORTED) happens on normal reloads and redirects; it is not a real failure.
+    if (code === -3) return;
     if (isMainFrame && !url.startsWith('file://')) {
       win.loadFile(path.join(__dirname, 'offline.html'), { query: { server: SERVER_URL } });
     }

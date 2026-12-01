@@ -37,6 +37,7 @@ export class Game {
     clearInterval(this._tick);
     clearInterval(this._heartbeat);
     this.profiles.flush();
+    if (this._saveTimer) this._saveLeaderboards();
   }
 
   get playerCount() {
@@ -45,17 +46,28 @@ export class Game {
 
   addConnection(conn) {
     let player = null;
+    // Connections that never join would otherwise stay open forever.
+    const joinTimer = setTimeout(() => { if (!player) conn.close(1008); }, 15000);
     conn.on('message', (raw) => {
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
-      if (!msg || typeof msg.t !== 'string') return;
-      if (!player) {
-        if (msg.t === 'join') player = this.join(conn, msg);
-        return;
+      if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
+      try {
+        if (!player) {
+          if (msg.t === 'join') {
+            player = this.join(conn, msg);
+            if (player) clearTimeout(joinTimer);
+          }
+          return;
+        }
+        this.handle(player, msg);
+      } catch (err) {
+        // A bad message must never take the whole server down.
+        console.error(`Error handling "${String(msg.t).slice(0, 20)}" message:`, err);
       }
-      this.handle(player, msg);
     });
     conn.on('close', () => {
+      clearTimeout(joinTimer);
       if (player) this.leave(player);
     });
   }
@@ -100,7 +112,7 @@ export class Game {
       profile,
     });
     this.broadcast({ t: 'join', player: this._publicInfo(player) }, player);
-    this.broadcast({ t: 'system', text: `${name} joined Delhi` }, player);
+    this.broadcast({ t: 'system', text: `${name} joined the game` }, player);
     console.log(`[join] ${name} (${id}) - ${this.players.size} online`);
     return player;
   }
@@ -460,11 +472,20 @@ export class Game {
 
   _scheduleSave() {
     clearTimeout(this._saveTimer);
-    this._saveTimer = setTimeout(() => {
+    this._saveTimer = setTimeout(() => this._saveLeaderboards(), 1000);
+  }
+
+  // Write to a temporary file, then rename, so a crash never leaves a half-written file.
+  _saveLeaderboards() {
+    clearTimeout(this._saveTimer);
+    this._saveTimer = null;
+    try {
       fs.mkdirSync(path.dirname(this.leaderboardFile), { recursive: true });
-      fs.writeFile(this.leaderboardFile, JSON.stringify(this.leaderboards, null, 2), (err) => {
-        if (err) console.error('Could not save leaderboard:', err.message);
-      });
-    }, 1000);
+      const tmp = this.leaderboardFile + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(this.leaderboards, null, 2));
+      fs.renameSync(tmp, this.leaderboardFile);
+    } catch (err) {
+      console.error('Could not save leaderboard:', err.message);
+    }
   }
 }

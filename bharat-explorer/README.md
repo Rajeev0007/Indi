@@ -80,63 +80,9 @@ npm run dist       # creates the installer in desktop/dist/
 
 ## Put it online so people can meet
 
-Players can only meet if they connect to the same server, so the server has to run somewhere on the internet. For players in India, pick a region close to India (Singapore or Mumbai) so movement feels instant.
+See **[DEPLOY.md](../DEPLOY.md)** for step-by-step instructions for Railway, Render, Fly.io and your own server, plus custom domains, the desktop app, updates, backups and troubleshooting.
 
-What the host must support: **Node.js 20+ (or Docker)**, **WebSockets**, and ideally a **persistent disk** for saved progress (`DATA_DIR`). Without a disk, coins and items reset whenever the server restarts or redeploys.
-
-| Host | Cost | Region near India | Saved progress | Notes |
-|---|---|---|---|---|
-| **Render** (easiest to try) | Free tier | Singapore | Paid plans only (disk) | Free servers sleep after 15 minutes without players and take about a minute to wake up. |
-| **Railway** (recommended to start) | Hobby plan $5/month, includes $5 of usage | Singapore | Yes (volume) | Deploys straight from GitHub. |
-| **Fly.io** | Pay as you go, from about $2/month | Mumbai (`bom`) or Singapore (`sin`) | Yes (volume) | Uses the included Dockerfile. Mumbai sometimes runs out of capacity; Singapore works too. |
-| **Your own VPS** (DigitalOcean Bangalore, AWS Lightsail Mumbai, ...) | A few dollars a month | Bangalore / Mumbai | Yes | Most control; you set up HTTPS yourself. |
-
-### Option A: Railway (step by step)
-
-1. Push the `bharat-explorer` folder to a GitHub repository.
-2. On railway.com: **New Project → Deploy from GitHub repo** and pick the repository. Railway finds the Dockerfile and builds it.
-3. In the service: **Settings → Region → Southeast Asia (Singapore)**.
-4. **Add a Volume** mounted at `/data` (the Dockerfile already sets `DATA_DIR=/data`).
-5. **Settings → Networking → Generate Domain**. Open the address it gives you, and share it with friends.
-
-### Option B: Render (free, for testing)
-
-1. Push to GitHub. On render.com: **New → Web Service**, connect the repository.
-2. Runtime **Node**, build command `npm install`, start command `npm start`, region **Singapore**, instance type **Free**.
-3. Open the `onrender.com` address it gives you. Remember that free servers sleep when nobody plays, and saved progress is lost on restarts unless you add a paid disk and set `DATA_DIR` to its mount path.
-
-### Option C: Fly.io
-
-```bash
-fly launch --no-deploy            # choose region bom (Mumbai) or sin (Singapore)
-fly volumes create bharat_data --size 1 --region sin
-```
-Add this to the generated `fly.toml`, then run `fly deploy`:
-```toml
-[mounts]
-  source = "bharat_data"
-  destination = "/data"
-```
-
-### Option D: your own server (VPS)
-
-```bash
-# On an Ubuntu server with Node.js 22 installed:
-git clone <your repo> && cd bharat-explorer && npm install
-DATA_DIR=/var/lib/bharat PORT=3000 node server/server.js
-```
-Keep it running with `pm2` or a systemd service, and put **Caddy** in front for free HTTPS (`your-domain.com { reverse_proxy localhost:3000 }`).
-
-### Settings (environment variables)
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `PORT` | 3000 | Port the server listens on (hosts usually set this). |
-| `DATA_DIR` | `server/data` | Where profiles and leaderboards are saved. Point it at a persistent volume. |
-| `MAX_PLAYERS` | 100 | Maximum players online at once. |
-| `ALLOWED_ORIGINS` | (any) | Comma-separated website addresses allowed to connect, e.g. `https://your-game.com`. |
-
-Use HTTPS in production. The game switches to secure WebSockets (`wss://`) automatically. After deploying, put the address into `desktop/config.json` and rebuild the desktop app so it joins the same world. `/health` returns the number of players online, which you can use for uptime monitoring.
+Before deploying, run `npm run check`. It checks every file, starts the server, and plays the first steps of a mission with two simulated players.
 
 ## How it works
 
@@ -164,6 +110,8 @@ server/
   server.js             Static files + WebSocket endpoint /ws + /health
   ws.js                 Small built-in WebSocket implementation (no npm dependency)
   game.js               Players, chat, teleports, races, missions, coins, shop
+scripts/check.mjs       Pre-deploy checks (npm run check)
+Dockerfile, docker-entrypoint.sh  Container image for hosting
   profiles.js           Saves each player's coins, items and missions (DATA_DIR/profiles.json)
 desktop/                Electron app for the downloadable version
 ```

@@ -6,9 +6,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
+// Profiles with no purchases or missions that nobody has used for this long are removed,
+// so one-time visitors don't make the save file grow forever.
+const STALE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function newProfile() {
-  return { coins: 0, owned: [], equipped: {}, done: [], visited: [] };
+  return { coins: 0, owned: [], equipped: {}, done: [], visited: [], seen: Date.now() };
 }
 
 export class ProfileStore {
@@ -31,8 +34,9 @@ export class ProfileStore {
     if (!prof) {
       prof = newProfile();
       this.profiles.set(token, prof);
-      this.save();
     }
+    prof.seen = Date.now();
+    this.save();
     return [token, prof];
   }
 
@@ -46,6 +50,10 @@ export class ProfileStore {
     clearTimeout(this._timer);
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const cutoff = Date.now() - STALE_MS;
+      for (const [token, p] of this.profiles) {
+        if ((p.seen || 0) < cutoff && !p.owned.length && !p.done.length) this.profiles.delete(token);
+      }
       const tmp = this.file + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.profiles)));
       fs.renameSync(tmp, this.file);

@@ -1,0 +1,48 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  game:
+    name: Game checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bharat-explorer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Run checks (syntax, server, multiplayer, missions)
+        run: npm run check
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t bharat-explorer ./bharat-explorer
+      - name: Start container with a root-owned volume and check /health
+        run: |
+          docker volume create bharat-data
+          docker run -d --name game -p 3000:3000 -v bharat-data:/data bharat-explorer
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/health
+          curl -fsS -o /dev/null http://127.0.0.1:3000/vendor/three/three.module.js
+          docker logs game
+          if docker logs game 2>&1 | grep -q "cannot write to DATA_DIR"; then
+            echo "Data folder is not writable"; exit 1
+          fi

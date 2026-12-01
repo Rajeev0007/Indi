@@ -1,11 +1,12 @@
 {
   "name": "bharat-explorer",
-  "version": "0.1.0",
-  "description": "Multiplayer open-world exploration and racing game set in India (Delhi prototype).",
+  "version": "1.0.0",
+  "description": "Multiplayer open-world exploration and racing game set in India set in India: all 28 states and 8 union territories, missions, coins and a shop.",
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "node server/server.js"
+    "start": "node server/server.js",
+    "check": "node scripts/check.mjs"
   },
   "engines": {
     "node": ">=20"

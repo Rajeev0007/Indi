@@ -1,0 +1,8 @@
+node_modules/
+bharat-explorer/server/data/
+bharat-explorer/desktop/dist/
+.cache/
+.config/
+*.log
+.DS_Store
+.env
