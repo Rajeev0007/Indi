@@ -48,8 +48,57 @@ export class Sound {
       complete: [[523, 0, 0.18], [659, 0.12, 0.18], [784, 0.24, 0.18], [1046, 0.36, 0.45]],
       fail: [[392, 0, 0.25, 'sawtooth', 0.07], [262, 0.2, 0.4, 'sawtooth', 0.07]],
       error: [[220, 0, 0.18, 'square', 0.06]],
+      jump: [[420, 0, 0.09, 'sine', 0.08], [640, 0.04, 0.1, 'sine', 0.06]],
+      land: [[160, 0, 0.08, 'triangle', 0.1]],
+      shutter: [[1800, 0, 0.03, 'square', 0.05], [900, 0.04, 0.05, 'square', 0.05]],
     }[name];
     if (notes) for (const n of notes) this._tone(...n);
+    if (name === 'pickup' || name === 'coin') buzz(15);
+    if (name === 'complete') buzz([30, 60, 30, 60, 80]);
+    if (name === 'error' || name === 'fail') buzz(60);
+  }
+}
+
+// Short vibration on phones (ignored where unsupported).
+export function buzz(pattern) {
+  try { navigator.vibrate?.(pattern); } catch { /* not allowed */ }
+}
+
+// ---------- Dust puffs (landing, running, riding) ----------
+export class Dust {
+  constructor(scene) {
+    this.scene = scene;
+    this.geo = new THREE.IcosahedronGeometry(0.25, 0);
+    this.puffs = [];
+  }
+
+  puff(x, z, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#e8dcc4', transparent: true, opacity: 0.7, depthWrite: false });
+      const m = new THREE.Mesh(this.geo, mat);
+      const a = Math.random() * Math.PI * 2;
+      m.position.set(x + Math.cos(a) * 0.3, 0.15, z + Math.sin(a) * 0.3);
+      this.scene.add(m);
+      this.puffs.push({ m, vx: Math.cos(a) * (1 + Math.random() * 2), vz: Math.sin(a) * (1 + Math.random() * 2), vy: 0.6 + Math.random(), age: 0, life: 0.6 + Math.random() * 0.3 });
+    }
+  }
+
+  update(dt) {
+    for (const p of this.puffs) {
+      p.age += dt;
+      p.m.position.x += p.vx * dt;
+      p.m.position.z += p.vz * dt;
+      p.m.position.y += p.vy * dt;
+      p.vx *= 0.9; p.vz *= 0.9;
+      const k = p.age / p.life;
+      p.m.scale.setScalar(1 + k * 2.2);
+      p.m.material.opacity = 0.7 * (1 - k);
+    }
+    for (const p of this.puffs.filter((q) => q.age >= q.life)) {
+      p.m.removeFromParent();
+      p.m.material.dispose();
+    }
+    this.puffs = this.puffs.filter((q) => q.age < q.life);
   }
 }
 

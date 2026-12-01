@@ -36,8 +36,10 @@ export class UI {
         if (text) handlers.onChat(text);
         this.chatInput.value = '';
         this.chatInput.blur();
+        this.collapseChatSoon();
       } else if (e.key === 'Escape') {
         this.chatInput.blur();
+        this.collapseChatSoon(0);
       }
     });
     for (const btn of document.querySelectorAll('[data-emote]')) {
@@ -48,6 +50,8 @@ export class UI {
     $('btn-races').addEventListener('click', () => this.togglePanel('races-panel'));
     $('btn-map').addEventListener('click', () => this.togglePanel('map-panel'));
     $('btn-shop').addEventListener('click', () => this.togglePanel('shop-panel'));
+    $('btn-chat').addEventListener('click', () => this.focusChat());
+    this.chatInput.addEventListener('blur', () => this.collapseChatSoon());
     $('btn-story').addEventListener('click', () => this.togglePanel('story-panel'));
     $('save-code-show').addEventListener('click', () => {
       const shown = $('save-code').dataset.shown === '1';
@@ -84,8 +88,24 @@ export class UI {
     return document.activeElement === this.chatInput;
   }
 
+  // The chat floats as a few fading lines; it opens into a box while typing.
   focusChat() {
+    clearTimeout(this._chatTimer);
+    $('chat').classList.remove('collapsed');
     this.chatInput.focus();
+  }
+
+  collapseChatSoon(ms = 2500) {
+    clearTimeout(this._chatTimer);
+    this._chatTimer = setTimeout(() => {
+      if (!this.isTyping()) $('chat').classList.add('collapsed');
+    }, ms);
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    this.setStatus(true);
+    $('players-panel').hidden = mode === 'solo';
   }
 
   togglePanel(id) {
@@ -105,6 +125,11 @@ export class UI {
 
   setStatus(online) {
     const s = $('conn-status');
+    if (this.mode === 'solo') {
+      s.textContent = 'Solo';
+      s.className = 'solo';
+      return;
+    }
     s.textContent = online ? 'Online' : 'Reconnecting…';
     s.className = online ? 'ok' : 'bad';
   }

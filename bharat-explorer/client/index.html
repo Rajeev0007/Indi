@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0a1230">
+  <meta name="theme-color" content="#0b1026">
   <title>Bharat Explorer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3Crect width='3' height='2' fill='%23138808'/%3E%3Crect width='3' height='1.333' fill='%23fff'/%3E%3Crect width='3' height='.667' fill='%23f93'/%3E%3C/svg%3E">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -21,48 +21,82 @@
   <canvas id="confetti" hidden></canvas>
 
   <div id="join-screen">
-    <div class="card">
-      <h1><span class="saffron">Bharat</span> <span class="green">Explorer</span></h1>
-      <p class="sub">Explore all 28 states and 8 union territories of India with players online right now. Take on missions, earn coins, race, meet people and collect passport stamps at famous landmarks.</p>
+    <div class="title-card glass">
+      <div class="logo">
+        <span class="logo-mark">🧭</span>
+        <div>
+          <h1><span class="saffron">Bharat</span> <span class="green">Explorer</span></h1>
+          <p class="tagline">36 states &amp; union territories · missions · races · friends</p>
+        </div>
+      </div>
+
       <label for="name-input">Your name</label>
       <input id="name-input" maxlength="16" placeholder="e.g. Arjun" autocomplete="off">
-      <div class="looks">
-        <div class="looks-options">
-          <label>Outfit</label>
-          <div id="style-picker" class="picker"></div>
-          <label>Outfit colour</label>
-          <div id="color-picker" class="picker"></div>
-          <label>Skin tone</label>
-          <div id="skin-picker" class="picker"></div>
-        </div>
-        <canvas id="character-preview" aria-label="Preview of your character"></canvas>
+
+      <label>Outfit</label>
+      <div id="style-picker" class="picker"></div>
+      <label>Colour</label>
+      <div id="color-picker" class="picker"></div>
+      <label>Skin tone</label>
+      <div id="skin-picker" class="picker"></div>
+
+      <label>How do you want to play?</label>
+      <div class="mode-picker" role="radiogroup">
+        <button id="mode-solo" class="mode" role="radio"><b>🏝️ Solo</b><span>Offline · no internet needed</span></button>
+        <button id="mode-online" class="mode" role="radio"><b>🌐 Online</b><span>Meet players live</span></button>
       </div>
-      <button id="join-btn">Start exploring</button>
+      <div id="server-row" hidden>
+        <input id="server-input" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Game server, e.g. mygame.up.railway.app">
+      </div>
+
+      <button id="join-btn" class="cta">Start exploring</button>
       <p id="join-status"></p>
       <p class="join-links">
-        <a href="#" id="restore-link">Have a save code from another device?</a> ·
+        <a href="#" id="restore-link">Use a save code</a> ·
+        <a href="#" id="help-link">Controls</a> ·
         <a href="/terms.html" target="_blank" rel="noopener">Rules</a> ·
         <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a>
       </p>
-      <p class="muted small">By playing you agree to the community rules. Under 18? Play with a parent's permission.</p>
-      <div class="help">
-        <b>Controls:</b> WASD / arrows move &middot; Shift run or boost &middot; drag mouse to look &middot; wheel zoom &middot;
-        E talk &middot; V ride auto-rickshaw &middot; R start race &middot; 1 namaste, 2 wave, 3 dance &middot; Enter chat &middot; M India map &middot; K story &middot; P passport &middot; B shop &middot; L races &middot; J abandon mission.
-        On phones and tablets: joystick to move, drag to look, tap buttons.
-      </div>
+    </div>
+    <div class="preview-stage">
+      <canvas id="character-preview" aria-label="Preview of your character"></canvas>
+      <p class="preview-hint">Drag to turn</p>
     </div>
   </div>
 
+  <div id="help-panel" class="panel glass" hidden>
+    <h2>🎮 Controls</h2>
+    <div class="help-grid">
+      <div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> run / boost</div>
+      <div><kbd>Space</kbd> jump</div><div><kbd>E</kbd> talk · interact</div>
+      <div><kbd>V</kbd> ride auto-rickshaw</div><div><kbd>R</kbd> start / quit race</div>
+      <div><kbd>1 2 3</kbd> namaste, wave, dance</div><div><kbd>Enter</kbd> chat</div>
+      <div><kbd>M</kbd> India map</div><div><kbd>K</kbd> story</div>
+      <div><kbd>B</kbd> bazaar</div><div><kbd>P</kbd> passport</div>
+      <div><kbd>L</kbd> races</div><div><kbd>F</kbd> photo mode</div>
+      <div><kbd>J</kbd> abandon mission</div><div>Mouse drag · wheel: camera</div>
+    </div>
+    <p class="muted">Phones and tablets: joystick to move (push to the edge to run), drag to look, pinch to zoom, tap the buttons.</p>
+    <h3>Graphics</h3>
+    <div class="picker">
+      <button class="text" data-quality="high">High</button>
+      <button class="text" data-quality="medium">Balanced</button>
+      <button class="text" data-quality="low">Fast (old phones)</button>
+    </div>
+    <button class="close">Close</button>
+  </div>
+
   <div id="hud" hidden>
-    <div id="top-bar">
+    <div id="top-bar" class="glass">
       <span id="location">Delhi</span>
       <span id="clock"></span>
       <span id="coins" title="Your coins"><span class="coin-icon">🪙</span> ₹<span id="coins-value">0</span></span>
       <span id="conn-status" class="ok">Online</span>
-      <button id="btn-mute" title="Sound on/off">🔊</button>
+      <button id="btn-mute" class="icon-btn" title="Sound on/off">🔊</button>
+      <button id="btn-help" class="icon-btn" title="Controls">❔</button>
     </div>
 
-    <div id="mission-tracker" class="box" hidden>
+    <div id="mission-tracker" class="glass" hidden>
       <div class="mt-head"><span id="mission-title"></span><span id="mission-timer" hidden></span></div>
       <div id="mission-objective"></div>
       <div class="mt-foot">
@@ -72,7 +106,7 @@
       </div>
     </div>
 
-    <div id="dialog" class="box" hidden>
+    <div id="dialog" class="glass" hidden>
       <button id="dialog-close" title="Close (Esc)" aria-label="Close">&times;</button>
       <div id="dialog-name"></div>
       <div id="dialog-text"></div>
@@ -84,26 +118,37 @@
 
     <canvas id="minimap" width="200" height="200"></canvas>
 
-    <div id="players-panel" class="box">
-      <h3>Online now (<span id="online-count">1</span>)</h3>
+    <div id="players-panel" class="glass">
+      <h3>👥 <span id="online-count">1</span> online</h3>
       <ul id="players-list"></ul>
     </div>
 
-    <div id="chat" class="box">
+    <div id="chat" class="glass collapsed">
       <div id="chat-log"></div>
-      <input id="chat-input" maxlength="200" placeholder="Press Enter to chat" autocomplete="off">
+      <input id="chat-input" maxlength="200" placeholder="Say something… (Enter)" autocomplete="off">
     </div>
 
-    <div id="action-bar">
-      <button data-emote="namaste" title="1">🙏 Namaste</button>
-      <button data-emote="wave" title="2">👋 Wave</button>
-      <button data-emote="dance" title="3">💃 Dance</button>
-      <button id="btn-ride" title="V">🛺 Ride</button>
-      <button id="btn-map" title="M">🗺️ India map</button>
-      <button id="btn-passport" title="P">📘 Passport</button>
-      <button id="btn-races" title="L">🏁 Races</button>
-      <button id="btn-shop" title="B">🛍️ Shop</button>
-      <button id="btn-story" title="K">📜 Story</button>
+    <nav id="action-bar" class="glass">
+      <button data-emote="namaste" title="Namaste (1)"><i>🙏</i><span>Namaste</span></button>
+      <button data-emote="wave" title="Wave (2)"><i>👋</i><span>Wave</span></button>
+      <button data-emote="dance" title="Dance (3)"><i>💃</i><span>Dance</span></button>
+      <span class="sep"></span>
+      <button id="btn-jump" title="Jump (Space)"><i>⤴️</i><span>Jump</span></button>
+      <button id="btn-ride" title="Ride (V)"><i>🛺</i><span>Ride</span></button>
+      <button id="btn-chat" title="Chat (Enter)"><i>💬</i><span>Chat</span></button>
+      <span class="sep"></span>
+      <button id="btn-map" title="India map (M)"><i>🗺️</i><span>Map</span></button>
+      <button id="btn-story" title="Story (K)"><i>📜</i><span>Story</span></button>
+      <button id="btn-shop" title="Bazaar (B)"><i>🛍️</i><span>Bazaar</span></button>
+      <button id="btn-passport" title="Passport (P)"><i>📘</i><span>Passport</span></button>
+      <button id="btn-races" title="Races (L)"><i>🏁</i><span>Races</span></button>
+      <button id="btn-photo" title="Photo mode (F)"><i>📷</i><span>Photo</span></button>
+    </nav>
+
+    <div id="photo-bar" class="glass" hidden>
+      <span>📷 Photo mode · drag to frame, scroll to zoom</span>
+      <button id="photo-save" class="cta small">Save photo</button>
+      <button id="photo-exit">Done</button>
     </div>
 
     <div id="prompt" hidden></div>
@@ -115,24 +160,24 @@
       <div class="hint">Press R to quit the race</div>
     </div>
 
-    <div id="landmark-card" class="box" hidden></div>
+    <div id="landmark-card" class="glass" hidden></div>
     <div id="toasts"></div>
 
-    <div id="passport-panel" class="panel box" hidden>
+    <div id="passport-panel" class="panel glass" hidden>
       <h2>📘 Travel passport</h2>
       <p class="muted">Visit every state, union territory and Delhi landmark to collect its stamp. Click "Travel" to go there.</p>
       <ul id="passport-list"></ul>
       <button class="close">Close</button>
     </div>
 
-    <div id="map-panel" class="panel box wide" hidden>
+    <div id="map-panel" class="panel glass wide" hidden>
       <h2>🗺️ India: 28 states and 8 union territories</h2>
       <canvas id="india-map" width="520" height="560"></canvas>
       <p id="map-caption" class="muted"></p>
       <button class="close">Close</button>
     </div>
 
-    <div id="story-panel" class="panel box" hidden>
+    <div id="story-panel" class="panel glass" hidden>
       <h2>📜 <span id="story-title"></span></h2>
       <div id="story-intro"></div>
       <div class="story-progress"><div id="story-bar"></div></div>
@@ -148,7 +193,7 @@
       <button class="close">Close</button>
     </div>
 
-    <div id="shop-panel" class="panel box" hidden>
+    <div id="shop-panel" class="panel glass" hidden>
       <h2>🛍️ Bazaar <span id="shop-coins" class="shop-coins"></span></h2>
       <p class="muted">Earn coins from missions (talk to people with a <b>!</b> above their head), first visits to each state, and races.</p>
       <div id="shop-list"></div>
@@ -158,9 +203,10 @@
     <div id="touch-controls" hidden>
       <div id="joystick"><div id="joystick-knob"></div></div>
       <button id="touch-action" hidden>💬 Talk</button>
+      <button id="touch-jump" aria-label="Jump">⤴</button>
     </div>
 
-    <div id="races-panel" class="panel box" hidden>
+    <div id="races-panel" class="panel glass" hidden>
       <h2>🏁 Races &amp; leaderboards</h2>
       <div id="races-list"></div>
       <button class="close">Close</button>

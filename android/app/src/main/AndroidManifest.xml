@@ -3,9 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- usesCleartextTraffic allows http:// servers, so you can test with the game running on
-         your own computer over Wi-Fi (http://192.168.x.x:3000). Online servers use https. -->
+    <!-- The game is built in (Solo works offline). usesCleartextTraffic allows http:// game servers,
+         so Online can be tested with the server on your own computer over Wi-Fi (192.168.x.x:3000). -->
     <application
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"

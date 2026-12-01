@@ -4,9 +4,9 @@ name: Android APK
 on:
   push:
     branches: [main, 'rexzy-*']
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'bharat-explorer/client/**', 'bharat-explorer/package.json', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'bharat-explorer/client/**', 'bharat-explorer/package.json', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,6 +27,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install three.js (built into the app)
+        working-directory: bharat-explorer
+        run: npm install --omit=dev --no-audit --no-fund
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -66,4 +74,4 @@ jobs:
             --title "Android test build ${{ github.run_number }}" \
             --notes "Test APK for Android 7.0 and newer, built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
           Download BharatExplorer.apk on your phone, open it and allow installing from this source.
-          On first start, enter your game server address. See android/README.md."
+          Choose Solo to play offline straight away, or Online with your game server's address. See android/README.md."

@@ -2,7 +2,7 @@
 // The server checks progress (positions, pickups, timers) and pays rewards, so coins can't be faked.
 import { STATES } from './india-data.js';
 import { STATE_MISSIONS, STORY } from './state-missions.js';
-import { MISSION_SPOTS } from './mission-spots.js';
+import { MISSION_SPOTS, COIN_SPOTS } from './mission-spots.js';
 
 export { STORY };
 
@@ -124,6 +124,13 @@ Object.entries(STATE_MISSIONS).forEach(([stateId, m], i) => {
 
 // Which state each mission's map piece belongs to (the story).
 export const MISSION_STATE = Object.fromEntries(NPCS.map((n) => [n.mission, n.state]));
+
+// Daily treasure: glowing coins hidden in every state. They come back every day (India time).
+export const TREASURE = { value: 5, radius: 2.2, perState: 8 };
+export const COINS = Object.entries(COIN_SPOTS || {}).flatMap(([state, list]) => list.map((c, i) => ({ id: `${state}:${i}`, state, x: c.x, z: c.z })));
+export function istDay(t = Date.now()) {
+  return new Date(t + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+}
 
 export const NPC_TALK_RADIUS = 6;
 export const RETURN_RADIUS = 6;

@@ -253,7 +253,7 @@ The game is an installable web app (PWA). Once it's online with HTTPS:
 - **iPhone/iPad (Safari):** tap **Share → Add to Home Screen**.
 - **Windows/Mac (Chrome or Edge):** click the install icon at the right of the address bar.
 
-It then opens full-screen with its own icon, like a normal app. There is also a real Android **APK** for testing: see [android/README.md](android/README.md). Updates arrive automatically. To publish on the Google Play Store later, you can wrap the same web app with Google's free **Bubblewrap** tool (a "Trusted Web Activity"), which needs a Google Play developer account (one-time $25).
+It then opens full-screen with its own icon, like a normal app. There is also a real Android **APK**, which works **offline (Solo)** without any server: see [android/README.md](android/README.md). Updates arrive automatically. To publish on the Google Play Store later, you can wrap the same web app with Google's free **Bubblewrap** tool (a "Trusted Web Activity"), which needs a Google Play developer account (one-time $25).
 
 ---
 
