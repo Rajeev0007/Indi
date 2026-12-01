@@ -7,6 +7,8 @@ import { makeTextSprite } from './models.js';
 import { buildState, buildDecorations } from './states.js';
 
 const GRID = 40; // collision grid cell size in metres
+const STREAM_BUILD = 1300; // build a state when you get this close (metres from its edge)
+const STREAM_SHOW = 1500; // hide built states farther than this
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
@@ -170,12 +172,46 @@ export class World {
     pos.z = Math.max(WORLD.minZ, Math.min(WORLD.maxZ, pos.z));
   }
 
+  // States are built only when a player comes near them, so the game starts fast and
+  // phones only keep the nearby part of India in memory. Far states are hidden.
   _states() {
+    this.stateSlots = STATES.filter((s) => s.id !== 'delhi').map((state) => ({ state, group: null }));
+  }
+
+  _buildSlot(slot) {
+    const group = new THREE.Group();
     const out = { trees: [], houses: [], mountains: [], dunes: [], fields: [] };
-    for (const s of STATES) {
-      if (s.id !== 'delhi') buildState(this, s, out);
+    buildState(this, slot.state, out, group);
+    buildDecorations(this, out, group);
+    this.root.add(group);
+    slot.group = group;
+  }
+
+  // Build everything at once (used by tools and tests).
+  buildAll() {
+    for (const slot of this.stateSlots) if (!slot.group) this._buildSlot(slot);
+  }
+
+  // Call every frame with the player position.
+  updateStreaming(pos) {
+    let built = false;
+    for (const slot of this.stateSlots) {
+      const d = Math.hypot(pos.x - slot.state.x, pos.z - slot.state.z) - slot.state.radius;
+      if (!slot.group) {
+        // The state you are in (or about to enter) is built immediately so collisions work;
+        // states coming into view are built one per frame to avoid stutter.
+        if (d < 150 || (d < STREAM_BUILD && !built)) {
+          this._buildSlot(slot);
+          built = d >= 150;
+        }
+      }
+      if (slot.group) slot.group.visible = d < STREAM_SHOW;
     }
-    buildDecorations(this, out);
+  }
+
+  // Number of states currently built (for testing and debugging).
+  get builtStates() {
+    return this.stateSlots.filter((s) => s.group).length;
   }
 
   setNight(n) {

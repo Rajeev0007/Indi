@@ -2,6 +2,7 @@
 import { LANDMARKS, ROADS, RACE_TRACKS, WORLD, STATES, DELHI_HALF } from './shared/world-data.js';
 import { INDIA_OUTLINE, ISLAND_LAND } from './shared/india-data.js';
 import { terrainFor } from './states.js';
+import { STORY, NPCS } from './shared/missions-data.js';
 
 const $ = (id) => document.getElementById(id);
 const MINIMAP_RANGE = 1200; // metres shown across the minimap
@@ -47,6 +48,21 @@ export class UI {
     $('btn-races').addEventListener('click', () => this.togglePanel('races-panel'));
     $('btn-map').addEventListener('click', () => this.togglePanel('map-panel'));
     $('btn-shop').addEventListener('click', () => this.togglePanel('shop-panel'));
+    $('btn-story').addEventListener('click', () => this.togglePanel('story-panel'));
+    $('save-code-show').addEventListener('click', () => {
+      const shown = $('save-code').dataset.shown === '1';
+      $('save-code').textContent = shown ? '••••••••' : this.h.getToken() || '(not saved yet)';
+      $('save-code').dataset.shown = shown ? '0' : '1';
+      $('save-code-show').textContent = shown ? 'Show' : 'Hide';
+    });
+    $('save-code-copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(this.h.getToken() || '');
+        this.toast('💾 Save code copied');
+      } catch {
+        this.toast('Could not copy. Press Show and copy it by hand.');
+      }
+    });
     // Small screens: tap "Online now" to show or hide the list.
     document.querySelector('#players-panel h3').addEventListener('click', () => $('players-panel').classList.toggle('open'));
     const map = $('india-map');
@@ -80,6 +96,7 @@ export class UI {
     if (show && id === 'passport-panel') this.renderPassport();
     if (show && id === 'races-panel') this.renderRaces();
     if (show && id === 'shop-panel') this.h.onShopOpen?.();
+    if (show && id === 'story-panel') this.renderStory();
   }
 
   isMapOpen() {
@@ -155,12 +172,17 @@ export class UI {
       .map((p) => {
         const go = el('button', { textContent: 'Meet', title: `Travel to ${p.name}` });
         go.addEventListener('click', () => this.h.onMeet(p.id));
+        const muted = this.h.isMuted(p.name);
+        const mute = el('button', { textContent: muted ? '🔈' : '🔇', title: muted ? `Unmute ${p.name}` : `Mute ${p.name} (hide their chat)`, className: 'icon' });
+        mute.addEventListener('click', () => this.h.onMute(p.name));
+        const report = el('button', { textContent: '⚑', title: `Report ${p.name} to the moderators`, className: 'icon' });
+        report.addEventListener('click', () => this.h.onReport(p.id, p.name));
         const dist = p.dist < 25 ? '👋 nearby' : p.dist < 1000 ? `${Math.round(p.dist)} m` : `${(p.dist / 1000).toFixed(1)} km`;
         return el('li', {}, [
           el('span', { className: 'dot', style: `background:${p.color}` }),
           el('span', { className: 'name', textContent: p.name }),
           el('span', { className: 'dist', textContent: dist }),
-          go,
+          go, mute, report,
         ]);
       });
     if (!items.length) items.push(el('li', { className: 'muted', textContent: 'No one else yet. Share the link with friends!' }));
@@ -195,6 +217,37 @@ export class UI {
     );
   }
 
+  // Main story: the Map of India, one piece per state/UT mission.
+  renderStory() {
+    const pieces = this.h.getPieces();
+    $('story-title').textContent = STORY.title;
+    $('story-intro').replaceChildren(...STORY.intro.map((t) => el('p', { textContent: t })));
+    $('story-bar').style.width = `${(pieces.size / STATES.length) * 100}%`;
+    $('story-count').textContent = pieces.size >= STATES.length
+      ? `🇮🇳 Complete! ${pieces.size} / ${STATES.length} pieces`
+      : `🧩 ${pieces.size} / ${STATES.length} map pieces`;
+    $('save-code').textContent = '••••••••';
+    $('save-code').dataset.shown = '0';
+    $('save-code-show').textContent = 'Show';
+    const sorted = [...STATES].sort((a, b) => Number(pieces.has(a.id)) - Number(pieces.has(b.id)) || a.name.localeCompare(b.name));
+    $('story-list').replaceChildren(...sorted.map((s) => {
+      const npc = NPCS.find((n) => n.state === s.id);
+      const travel = el('button', { textContent: 'Travel' });
+      travel.addEventListener('click', () => {
+        this.h.onTravelState(s.id);
+        $('story-panel').hidden = true;
+      });
+      return el('li', { className: pieces.has(s.id) ? 'got' : '' }, [
+        el('span', { className: 'stamp', textContent: pieces.has(s.id) ? '🧩' : '⬜' }),
+        el('span', { className: 'grow' }, [
+          el('div', { textContent: s.name }),
+          el('div', { className: 'muted', textContent: npc ? `Ask ${npc.name} (${npc.role})` : '' }),
+        ]),
+        travel,
+      ]);
+    }));
+  }
+
   renderMap(me, others) {
     const canvas = $('india-map');
     const ctx = canvas.getContext('2d');
@@ -215,7 +268,8 @@ export class UI {
     ctx.font = '10px system-ui';
     ctx.textAlign = 'center';
     for (const s of STATES) {
-      ctx.fillStyle = visited.has(s.id) ? '#138808' : '#ff9933';
+      const pieces = this.h.getPieces();
+      ctx.fillStyle = pieces.has(s.id) ? '#ffd54a' : visited.has(s.id) ? '#3ccf4e' : '#ff9933';
       ctx.strokeStyle = '#1a1a1a';
       ctx.beginPath();
       ctx.arc(px(s.x), pz(s.z), s.id === this._hoverState ? 7 : 5, 0, Math.PI * 2);
@@ -239,7 +293,7 @@ export class UI {
     const hover = STATES.find((s) => s.id === this._hoverState);
     $('map-caption').textContent = hover
       ? `${hover.name} (${hover.kind}) · ${hover.landmark} · click to travel`
-      : 'Hover a dot to see the state, click to travel there. Orange = not visited, green = stamp collected.';
+      : 'Hover a dot to see the state, click to travel there. Orange = not visited, green = visited, gold = map piece collected.';
   }
 
   _mapTransform(canvas) {

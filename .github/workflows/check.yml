@@ -24,6 +24,10 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run checks (syntax, server, multiplayer, missions)
         run: npm run check
+      - name: Mission spots are up to date with the map
+        run: |
+          node scripts/gen-mission-spots.mjs
+          git diff --exit-code -- client/js/shared/mission-spots.js
 
   docker:
     name: Docker image

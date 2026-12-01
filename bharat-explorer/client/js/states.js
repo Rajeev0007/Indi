@@ -1159,14 +1159,14 @@ function decorate(state, terrain, visuals, result, out) {
   }
 }
 
-// Builds one state into the world. Returns the label height.
-export function buildState(world, state, out) {
+// Builds one state into `parent` (defaults to the world). Returns { group, ...landmark info }.
+export function buildState(world, state, out, parent = world.root) {
   const visuals = STATE_VISUALS[state.id];
   if (!visuals) throw new Error(`No visuals for state ${state.id}`);
   const terrain = terrainFor(state.id);
   const group = new THREE.Group();
   group.position.set(state.x, 0, state.z);
-  world.root.add(group);
+  parent.add(group);
   const c = makeCtx(world, group, state.x, state.z);
 
   disc(group, state.radius, terrain.ground, 0, 0, 0.02);
@@ -1178,17 +1178,17 @@ export function buildState(world, state, out) {
   const label = makeTextSprite(state.name, { size: 44, scale: 0.07, bg: 'rgba(255,153,51,0.85)', color: '#1a1a1a' });
   label.position.set(0, result.top + 12, 0);
   group.add(label);
-  return result;
+  return { ...result, group };
 }
 
-// Draws all decorations of all states with a handful of instanced meshes.
-export function buildDecorations(world, out) {
+// Draws decorations (trees, houses, mountains, ...) with a handful of instanced meshes, into `parent`.
+export function buildDecorations(world, out, parent = world.root) {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const color = new THREE.Color();
   const pos = new THREE.Vector3();
   const scl = new THREE.Vector3();
-  const add = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; world.root.add(mesh); return mesh; };
+  const add = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
   // Houses.
   if (out.houses.length) {
@@ -1302,6 +1302,6 @@ export function buildDecorations(world, out) {
       fields.setMatrixAt(i, m.makeScale(f.w, 1, f.d).setPosition(f.x, 0.04, f.z));
       fields.setColorAt(i, color.set(f.color));
     });
-    world.root.add(fields);
+    parent.add(fields);
   }
 }

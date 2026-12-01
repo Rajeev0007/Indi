@@ -95,8 +95,17 @@ const wa = a.last('welcome');
 const wb = b.last('welcome');
 check('two players join and see each other', wa && wb && wb.players.some((p) => p.id === wa.id));
 a.send({ t: 'chat', text: 'namaste' });
-await sleep(300);
+await sleep(700);
 check('chat reaches the other player', b.msgs.some((m) => m.t === 'chat' && m.text === 'namaste'));
+a.send({ t: 'chat', text: 'you chutiya www.spam.com' });
+await sleep(700);
+const filtered = [...b.msgs].reverse().find((m) => m.t === 'chat')?.text || '';
+check('chat filter hides bad words and links', !/chutiya|spam\.com/.test(filtered), filtered);
+const manifest = await fetch(`${BASE}/manifest.webmanifest`);
+check('installable app files are served', manifest.ok && (await fetch(`${BASE}/sw.js`)).ok && (await fetch(`${BASE}/icons/icon-512.png`)).ok);
+check('privacy policy and terms are served', (await fetch(`${BASE}/privacy.html`)).ok && (await fetch(`${BASE}/terms.html`)).ok);
+const { NPCS: ALL_NPCS } = await import('../client/js/shared/missions-data.js');
+check('every state and union territory has a mission (36)', new Set(ALL_NPCS.map((n) => n.state)).size === 36);
 
 const { NPCS, MISSIONS } = await import('../client/js/shared/missions-data.js');
 const ramesh = NPCS.find((n) => n.id === 'ramesh');
