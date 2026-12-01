@@ -15,6 +15,9 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_CONNECTIONS_PER_IP = Number(process.env.MAX_CONNECTIONS_PER_IP || 8);
+// Moderator password for /admin.html. Admin features are off unless this is set (16+ characters).
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+if (ADMIN_TOKEN && ADMIN_TOKEN.length < 16) console.error('WARNING: ADMIN_TOKEN must be at least 16 characters. Admin page disabled.');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -24,8 +27,9 @@ const MIME = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
 };
-const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg']);
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest']);
 
 if (!fs.existsSync(path.join(THREE_DIR, 'three.module.js'))) {
   console.error('three.js is not installed. Run "npm install" in the bharat-explorer folder, or players will see a blank screen.');
@@ -47,8 +51,14 @@ const fileCache = new Map(); // absolute path -> { body, gzip, etag, type }
 function loadFile(file) {
   const hit = fileCache.get(file);
   if (hit) return hit;
-  const body = fs.readFileSync(file);
+  let body = fs.readFileSync(file);
   const ext = path.extname(file);
+  // Fill in the contact details on the privacy policy and terms pages.
+  if (/(privacy|terms)\.html$/.test(file)) {
+    body = Buffer.from(body.toString('utf8')
+      .replaceAll('[YOUR NAME]', escapeHtml(process.env.CONTACT_NAME || '[YOUR NAME]'))
+      .replaceAll('[YOUR EMAIL]', escapeHtml(process.env.CONTACT_EMAIL || '[YOUR EMAIL]')));
+  }
   const entry = {
     body,
     gzip: COMPRESSIBLE.has(ext) && body.length > 1024 ? zlib.gzipSync(body, { level: 9 }) : null,
@@ -57,6 +67,10 @@ function loadFile(file) {
   };
   if (fileCache.size < 500) fileCache.set(file, entry);
   return entry;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 const SECURITY_HEADERS = {
@@ -107,7 +121,74 @@ function serveStatic(req, res, baseDir, relPath) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
+// ---------- Moderator API (/admin/api/...) ----------
+function sendJson(res, status, data) {
+  res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(data));
+}
+const adminFailures = new Map(); // ip -> { count, until }
+function isAdmin(req, ip) {
+  const f = adminFailures.get(ip);
+  if (f && f.until > Date.now()) return false;
+  const header = req.headers.authorization || '';
+  const given = Buffer.from(header.startsWith('Bearer ') ? header.slice(7) : '');
+  const want = Buffer.from(ADMIN_TOKEN);
+  const ok = ADMIN_TOKEN.length >= 16 && given.length === want.length && crypto.timingSafeEqual(given, want);
+  if (!ok) {
+    const n = (f?.count || 0) + 1;
+    // After 5 wrong passwords, lock this address out for 10 minutes.
+    adminFailures.set(ip, { count: n, until: n >= 5 ? Date.now() + 10 * 60 * 1000 : 0 });
+  } else {
+    adminFailures.delete(ip);
+  }
+  return ok;
+}
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => {
+      data += c;
+      if (data.length > 10000) req.destroy();
+    });
+    req.on('end', () => {
+      try { resolve(JSON.parse(data || '{}')); } catch { resolve(null); }
+    });
+    req.on('error', () => resolve(null));
+  });
+}
+async function handleAdmin(req, res, pathname) {
+  if (ADMIN_TOKEN.length < 16) return sendJson(res, 404, { error: 'Admin is disabled. Set ADMIN_TOKEN.' });
+  if (!isAdmin(req, clientIp(req))) return sendJson(res, 401, { error: 'Wrong admin password.' });
+  const action = pathname.slice('/admin/api/'.length);
+  if (req.method === 'GET') {
+    if (action === 'players') return sendJson(res, 200, game.listPlayers());
+    if (action === 'reports') return sendJson(res, 200, game.mod.recentReports());
+    if (action === 'bans') return sendJson(res, 200, game.mod.bans);
+    return sendJson(res, 404, { error: 'Unknown action' });
+  }
+  const body = await readBody(req);
+  if (!body || typeof body !== 'object') return sendJson(res, 400, { error: 'Bad JSON' });
+  const str = (v) => (typeof v === 'string' && v.length <= 200 ? v : undefined);
+  switch (action) {
+    case 'ban': return sendJson(res, 200, { ok: game.banPlayer({ id: str(body.id), token: str(body.token), ip: str(body.ip), byIp: body.byIp === true }) });
+    case 'unban': game.mod.unban({ token: str(body.token), ip: str(body.ip) }); return sendJson(res, 200, { ok: true });
+    case 'kick': return sendJson(res, 200, { ok: game.kickPlayer(str(body.id)) });
+    case 'announce': game.announce(str(body.text) || ''); return sendJson(res, 200, { ok: true });
+    case 'coins': return sendJson(res, 200, { ok: game.giveCoinsTo(str(body.id), body.amount) });
+    default: return sendJson(res, 404, { error: 'Unknown action' });
+  }
+}
+
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/admin/api/')) {
+    if (req.method !== 'GET' && req.method !== 'POST') return res.writeHead(405, SECURITY_HEADERS).end();
+    const pathname = req.url.split('?')[0];
+    handleAdmin(req, res, pathname).catch((err) => {
+      console.error('Admin error:', err);
+      if (!res.headersSent) sendJson(res, 500, { error: 'Server error' });
+    });
+    return;
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, SECURITY_HEADERS).end();
   let pathname;
   try {
@@ -123,6 +204,7 @@ const server = http.createServer((req, res) => {
   if (pathname.startsWith('/vendor/three/')) {
     return serveStatic(req, res, THREE_DIR, pathname.slice('/vendor/three/'.length));
   }
+  if (pathname === '/favicon.ico') return serveStatic(req, res, CLIENT_DIR, '/icons/icon-192.png');
   serveStatic(req, res, CLIENT_DIR, pathname);
 });
 
@@ -161,7 +243,7 @@ server.on('upgrade', (req, socket) => {
     if (n <= 0) connectionsPerIp.delete(ip);
     else connectionsPerIp.set(ip, n);
   });
-  game.addConnection(conn);
+  game.addConnection(conn, ip);
 });
 
 server.on('clientError', (err, socket) => {

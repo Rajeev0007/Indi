@@ -5,9 +5,20 @@ import {
   WORLD, SPAWN, LANDMARKS, STATES, RACE_TRACKS, MAX_SPEED, EMOTES, ANIMS, trackLength, isWalkable, arrivalPoint,
 } from '../client/js/shared/world-data.js';
 import {
-  NPCS, MISSIONS, SHOP, SLOTS, PICKUP_RADIUS, NPC_TALK_RADIUS, RETURN_RADIUS, REWARDS,
+  NPCS, MISSIONS, SHOP, SLOTS, PICKUP_RADIUS, NPC_TALK_RADIUS, RETURN_RADIUS, REWARDS, STORY, MISSION_STATE,
 } from '../client/js/shared/missions-data.js';
 import { ProfileStore } from './profiles.js';
+import { Moderation } from './moderation.js';
+
+const STORY_TOTAL = STATES.length;
+// Players this close get every position update; farther players are updated every NEAR_EVERY ticks.
+const NEAR_RADIUS = 1500;
+const FAR_EVERY = 15;
+
+// Number of map pieces (states whose mission is finished) in a profile.
+export function storyPieces(profile) {
+  return new Set(profile.done.map((id) => MISSION_STATE[id]).filter(Boolean)).size;
+}
 
 const TICK_RATE = 15;
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS || 100);
@@ -29,6 +40,8 @@ export class Game {
     this.leaderboards = this._loadLeaderboards();
     this._saveTimer = null;
     this.profiles = new ProfileStore(path.join(dataDir, 'profiles.json'));
+    this.mod = new Moderation(dataDir);
+    this.tickCount = 0;
     this._tick = setInterval(() => this.tick(), 1000 / TICK_RATE);
     this._heartbeat = setInterval(() => this.heartbeat(), 20000);
   }
@@ -44,8 +57,9 @@ export class Game {
     return this.players.size;
   }
 
-  addConnection(conn) {
+  addConnection(conn, ip = 'unknown') {
     let player = null;
+    conn.ip = ip;
     // Connections that never join would otherwise stay open forever.
     const joinTimer = setTimeout(() => { if (!player) conn.close(1008); }, 15000);
     conn.on('message', (raw) => {
@@ -78,7 +92,13 @@ export class Game {
       conn.close(1013);
       return null;
     }
-    const name = clean(msg.name, 16) || 'Yatri';
+    let name = clean(msg.name, 16) || 'Yatri';
+    if (!this.mod.isNameAllowed(name)) name = `Yatri${Math.floor(100 + Math.random() * 900)}`;
+    if (this.mod.isBanned(typeof msg.token === 'string' ? msg.token : '', conn.ip)) {
+      conn.send(JSON.stringify({ t: 'error', msg: 'You have been banned from this server.' }));
+      conn.close(1008);
+      return null;
+    }
     const color = COLORS.test(msg.color) ? msg.color : '#ff9933';
     const style = msg.style === 'f' ? 'f' : 'm';
     const skin = Number.isInteger(msg.skin) && msg.skin >= 0 && msg.skin <= 4 ? msg.skin : 2;
@@ -94,7 +114,7 @@ export class Game {
     const [token, profile] = this.profiles.open(msg.token);
     const player = {
       id, name, color, style, skin, conn, token, profile,
-      mission: null, lastShopAt: 0, lastTalkAt: 0,
+      mission: null, lastShopAt: 0, lastTalkAt: 0, lastReportAt: 0, recentChat: [],
       x, y: 0, z,
       r: 0, a: 'idle', m: 'w',
       lastStateAt: now(), lastChatAt: 0, lastEmoteAt: 0, lastTeleportAt: 0,
@@ -137,6 +157,7 @@ export class Game {
       case 'mission_abandon': return this.endMission(p, 'Mission abandoned');
       case 'buy': return this.onBuy(p, msg);
       case 'equip': return this.onEquip(p, msg);
+      case 'report': return this.onReport(p, msg);
       default:
     }
   }
@@ -172,9 +193,11 @@ export class Game {
   onChat(p, msg) {
     const t = now();
     if (t - p.lastChatAt < 600) return;
-    const text = clean(msg.text, 200);
+    const text = this.mod.cleanText(clean(msg.text, 200));
     if (!text) return;
     p.lastChatAt = t;
+    p.recentChat.push(text);
+    if (p.recentChat.length > 10) p.recentChat.shift();
     this.broadcast({ t: 'chat', id: p.id, name: p.name, color: p.color, text });
   }
 
@@ -286,16 +309,24 @@ export class Game {
     return idx >= 0 ? idx + 1 : null;
   }
 
+  // Sends positions: nearby players every tick, far players only every FAR_EVERY ticks.
+  // This keeps traffic low when many players are spread across India.
   tick() {
     if (this.players.size === 0) return;
-    const s = [];
-    for (const p of this.players.values()) {
-      s.push([p.id, round(p.x), round(p.y), round(p.z), round(p.r), p.a, p.m]);
-    }
-    const data = JSON.stringify({ t: 'snap', s });
-    for (const p of this.players.values()) {
+    this.tickCount++;
+    const everyone = this.tickCount % FAR_EVERY === 0;
+    const list = [...this.players.values()];
+    const rows = list.map((p) => [p.id, round(p.x), round(p.y), round(p.z), round(p.r), p.a, p.m]);
+    const all = everyone ? JSON.stringify({ t: 'snap', s: rows }) : null;
+    for (const p of list) {
       // Skip clients that are not keeping up instead of buffering without limit.
-      if (p.conn.bufferedAmount < 512 * 1024) p.conn.send(data);
+      if (p.conn.bufferedAmount >= 512 * 1024) continue;
+      if (all) { p.conn.send(all); continue; }
+      const near = [];
+      list.forEach((o, i) => {
+        if (Math.abs(o.x - p.x) < NEAR_RADIUS && Math.abs(o.z - p.z) < NEAR_RADIUS) near.push(rows[i]);
+      });
+      p.conn.send(JSON.stringify({ t: 'snap', s: near }));
     }
   }
 
@@ -424,6 +455,82 @@ export class Game {
     this.profiles.save();
     this.send(p, { t: 'mission_complete', id, reward, coins: p.profile.coins, replay });
     this.broadcast({ t: 'system', text: `🎉 ${p.name} completed "${def.title}"!` }, p);
+    if (!replay) this._storyProgress(p, MISSION_STATE[id]);
+  }
+
+  // Main story: each finished mission gives that state's piece of the Map of India.
+  _storyProgress(p, stateId) {
+    const prof = p.profile;
+    const pieces = storyPieces(prof);
+    this.send(p, { t: 'story', pieces, total: STORY_TOTAL, state: stateId, chapter: STORY.chapters[pieces] || null });
+    if (pieces >= STORY_TOTAL && !prof.storyDone) {
+      prof.storyDone = true;
+      prof.coins += STORY.finaleReward;
+      if (!prof.owned.includes(STORY.finaleItem)) prof.owned.push(STORY.finaleItem);
+      prof.equipped.head = STORY.finaleItem;
+      this.profiles.save();
+      this.send(p, { t: 'story_complete', reward: STORY.finaleReward, item: STORY.finaleItem, profile: prof });
+      this.broadcast({ t: 'looks', id: p.id, equipped: prof.equipped });
+      this.broadcast({ t: 'system', text: `🇮🇳 ${p.name} completed the Map of India! A true Bharat Explorer!` });
+    }
+  }
+
+  // ---------- Reports ----------
+  onReport(p, msg) {
+    const t = now();
+    if (t - p.lastReportAt < 30000) return this.send(p, { t: 'system', text: 'You can send another report in a few seconds.' });
+    const target = typeof msg.player === 'string' ? this.players.get(msg.player) : null;
+    if (!target || target === p) return;
+    p.lastReportAt = t;
+    this.mod.addReport({
+      reporter: p.name, reporterToken: p.token,
+      target: target.name, targetToken: target.token, targetIp: target.conn.ip,
+      reason: clean(msg.reason, 200), recentChat: [...target.recentChat],
+    });
+    this.send(p, { t: 'system', text: `Thanks. Your report about ${target.name} was sent to the moderators.` });
+    console.log(`[report] ${p.name} reported ${target.name}`);
+  }
+
+  // ---------- Admin (used by /admin/api in server.js) ----------
+  listPlayers() {
+    return [...this.players.values()].map((p) => ({
+      id: p.id, name: p.name, x: Math.round(p.x), z: Math.round(p.z), coins: p.profile.coins, ip: p.conn.ip, token: p.token,
+    }));
+  }
+
+  banPlayer({ id, token, ip, byIp = false }) {
+    const online = id ? this.players.get(id) : [...this.players.values()].find((x) => x.token === token);
+    const tok = token || online?.token;
+    const addr = ip || (byIp ? online?.conn.ip : undefined);
+    if (!tok && !addr) return false;
+    this.mod.ban({ token: tok, ip: addr });
+    for (const p of [...this.players.values()]) {
+      if ((tok && p.token === tok) || (addr && p.conn.ip === addr)) {
+        this.send(p, { t: 'error', msg: 'You have been banned from this server.' });
+        p.conn.close(1008);
+      }
+    }
+    return true;
+  }
+
+  kickPlayer(id) {
+    const p = this.players.get(id);
+    if (!p) return false;
+    this.send(p, { t: 'error', msg: 'You were removed from the game by a moderator.' });
+    p.conn.close(1008);
+    return true;
+  }
+
+  announce(text) {
+    const msg = clean(text, 200);
+    if (msg) this.broadcast({ t: 'system', text: `📢 ${msg}` });
+  }
+
+  giveCoinsTo(id, amount) {
+    const p = this.players.get(id);
+    if (!p || !Number.isInteger(amount) || Math.abs(amount) > 100000) return false;
+    this.giveCoins(p, amount, 'Gift from the moderators');
+    return true;
   }
 
   // ---------- Shop ----------
@@ -435,6 +542,7 @@ export class Game {
     if (!item) return;
     const prof = p.profile;
     if (prof.owned.includes(item.id)) return this.send(p, { t: 'shop_error', msg: 'You already own this.' });
+    if (item.reward || !Number.isInteger(item.price)) return this.send(p, { t: 'shop_error', msg: 'This item can only be earned.' });
     if (prof.coins < item.price) return this.send(p, { t: 'shop_error', msg: `You need ₹${item.price - prof.coins} more.` });
     prof.coins -= item.price;
     prof.owned.push(item.id);

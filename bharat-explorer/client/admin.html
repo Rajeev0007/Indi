@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Bharat Explorer · Moderator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #0a1230; color: #fff; }
+    main { max-width: 980px; margin: 0 auto; padding: 20px; }
+    h1 { color: #ff9933; margin-top: 0; }
+    section { background: rgba(255,255,255,.06); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 6px; border-bottom: 1px solid rgba(255,255,255,.1); vertical-align: top; }
+    button { font: inherit; border: 0; border-radius: 8px; padding: 5px 10px; cursor: pointer; background: rgba(255,255,255,.16); color: #fff; margin: 2px; }
+    button.danger { background: #c0392b; }
+    button.primary { background: #ff9933; color: #1a1a1a; font-weight: 700; }
+    input { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid #3a4670; background: #101a3e; color: #fff; }
+    .muted { color: #aab4cf; font-size: 13px; }
+    .chat { color: #ffd27a; font-size: 12px; }
+    #status { min-height: 1.4em; color: #6be38a; }
+    #status.err { color: #ff7a6b; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🛡️ Moderator</h1>
+  <section id="login">
+    <p>Enter the <b>ADMIN_TOKEN</b> you set on your server.</p>
+    <input id="pw" type="password" placeholder="Admin password" autocomplete="off" size="40">
+    <button class="primary" id="login-btn">Sign in</button>
+  </section>
+  <div id="panel" hidden>
+    <p id="status"></p>
+    <section>
+      <h2>📢 Announcement</h2>
+      <input id="ann" maxlength="200" placeholder="Message to every player" size="60">
+      <button class="primary" id="ann-btn">Send</button>
+    </section>
+    <section>
+      <h2>Players online <button id="refresh">Refresh</button></h2>
+      <table><thead><tr><th>Name</th><th>Where</th><th>Coins</th><th>Actions</th></tr></thead><tbody id="players"></tbody></table>
+    </section>
+    <section>
+      <h2>Reports</h2>
+      <table><thead><tr><th>When</th><th>Reported</th><th>By</th><th>Reason / recent chat</th><th></th></tr></thead><tbody id="reports"></tbody></table>
+    </section>
+    <section>
+      <h2>Bans</h2>
+      <p class="muted">Banning by player blocks their saved profile. "Ban + IP" also blocks their internet address; avoid it for schools or offices where many people share one connection.</p>
+      <table><tbody id="bans"></tbody></table>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let pw = sessionStorage.getItem('bharat.admin') || '';
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const btn = (text, fn, cls) => { const b = el('button', text, cls); b.addEventListener('click', fn); return b; };
+  function status(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+  async function api(action, body) {
+    const res = await fetch('/admin/api/' + action, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + pw, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data;
+  }
+  async function load() {
+    try {
+      const [players, reports, bans] = await Promise.all([api('players'), api('reports'), api('bans')]);
+      $('login').hidden = true; $('panel').hidden = false;
+      $('players').replaceChildren(...(players.length ? players.map((p) => {
+        const tr = el('tr');
+        const actions = el('td');
+        actions.append(
+          btn('Kick', () => act('kick', { id: p.id }, `Kicked ${p.name}`)),
+          btn('Ban', () => confirm(`Ban ${p.name}?`) && act('ban', { id: p.id }, `Banned ${p.name}`), 'danger'),
+          btn('Ban + IP', () => confirm(`Ban ${p.name} and their IP?`) && act('ban', { id: p.id, byIp: true }, `Banned ${p.name} and IP`), 'danger'),
+          btn('+100 ₹', () => act('coins', { id: p.id, amount: 100 }, `Gave ₹100 to ${p.name}`)),
+        );
+        tr.append(el('td', p.name), el('td', `${p.x}, ${p.z}`, 'muted'), el('td', '₹' + p.coins), actions);
+        return tr;
+      }) : [el('tr', 'Nobody online.', 'muted')]));
+      $('reports').replaceChildren(...(reports.length ? reports.map((r) => {
+        const tr = el('tr');
+        const why = el('td');
+        why.append(el('div', r.reason || '(no reason given)'));
+        for (const c of r.recentChat || []) why.append(el('div', '“' + c + '”', 'chat'));
+        const act1 = el('td');
+        act1.append(btn('Ban player', () => confirm(`Ban ${r.target}?`) && act('ban', { token: r.targetToken }, `Banned ${r.target}`), 'danger'));
+        tr.append(el('td', new Date(r.at).toLocaleString(), 'muted'), el('td', r.target), el('td', r.reporter), why, act1);
+        return tr;
+      }) : [el('tr', 'No reports.', 'muted')]));
+      const rows = [
+        ...bans.tokens.map((t) => { const tr = el('tr'); const td = el('td'); td.append(btn('Unban', () => act('unban', { token: t }, 'Unbanned'))); tr.append(el('td', 'Player ' + t.slice(0, 8) + '…'), td); return tr; }),
+        ...bans.ips.map((ip) => { const tr = el('tr'); const td = el('td'); td.append(btn('Unban', () => act('unban', { ip }, 'Unbanned'))); tr.append(el('td', 'IP ' + ip), td); return tr; }),
+      ];
+      $('bans').replaceChildren(...(rows.length ? rows : [el('tr', 'Nobody is banned.', 'muted')]));
+    } catch (e) {
+      if (!$('panel').hidden) status(e.message, true); else alert(e.message);
+      if (/password|disabled/i.test(e.message)) { sessionStorage.removeItem('bharat.admin'); $('login').hidden = false; $('panel').hidden = true; }
+    }
+  }
+  async function act(action, body, done) {
+    try { await api(action, body); status(done); } catch (e) { status(e.message, true); }
+    load();
+  }
+  $('login-btn').addEventListener('click', () => { pw = $('pw').value; sessionStorage.setItem('bharat.admin', pw); load(); });
+  $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('login-btn').click(); });
+  $('refresh').addEventListener('click', load);
+  $('ann-btn').addEventListener('click', () => { const t = $('ann').value.trim(); if (t) act('announce', { text: t }, 'Announcement sent'); $('ann').value = ''; });
+  if (pw) load();
+  setInterval(() => { if (!$('panel').hidden) load(); }, 15000);
+</script>
+</body>
+</html>
